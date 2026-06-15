@@ -8,7 +8,7 @@
 
 전체 시스템은 **가용성(Availability)**, **확장성(Scalability)**, **비용 효율성(Cost Efficiency)** 을 최우선으로 고려하여 설계되었습니다.
 
-![AWS Architecture Diagram](docs/images/AWS_structure.png)
+![AWS Architecture Diagram](./images/AWS_structure.png)
 *▲ [그림 1] 전체 AWS 아키텍처 구성도 (VPC, Public/Private Subnet 구조 및 각 서비스 연결)*
 
 ### 🛠 Tech Stack & Infrastructure
@@ -46,14 +46,14 @@
     * **Write QPS:** 약 333 (Peak 시)
     * **Total Target QPS:** 약 1,543 → **안전 마진(1.5배) 적용 시 약 2,315 QPS**
 
-![Traffic Calculation Logic](docs/images/QPS.png)
+![Traffic Calculation Logic](./images/QPS.png)
 *▲ [그림 2] 유저 시나리오 기반 피크타임 QPS 산출 근거*
 
 ### 2.3 성능 목표 설정(SLO Definition)
 사용자 이탈을 방지하기 위해 Nielsen의 응답 속도 연구를 기반으로 구체적인 Latency 목표(SLO)를 수립했습니다.
 > **Why p99?** > 100만 MAU / 10만 DAU 환경에서 상위 1%의 지연은 매일 1,000명의 사용자가 나쁜 경험을 한다는 것을 의미하므로, p99 지표를 중요하게 관리합니다.
 
-![Traffic Calculation Logic](docs/images/Latency.png)
+![Traffic Calculation Logic](./images/Latency.png)
 *▲ [그림 3] API 카테고리 별 Target Latency(p50,p99)*
 ---
 
@@ -80,7 +80,7 @@
     * **Lambda:** 업로드 권한 발급 로직만 가벼운 Lambda(Node.js)로 분리하여 구현.
 * **Result:** EC2는 비즈니스 로직 처리에만 집중할 수 있게 되어 필요한 인스턴스 수 감소.
 
-![Image Upload Sequence](/docs/images/Lambda.png)
+![Image Upload Sequence](./images/Lambda.png)
 *▲ [그림 3] EC2 부하를 줄이는 S3 Direct Upload 시퀀스 (Client -> Lambda -> S3)*
 
 ### 💡 Decision 4: DB 병목 해소를 위한 Redis 캐싱 전략
@@ -98,9 +98,7 @@
 * **RDS:** Connection Count, Replica Lag (읽기 전용 복제본 지연 확인)
 * **S3:** Bucket Size (스토리지 비용 관리)
 
-
-![Monitoring Dashboard]([여기에_클라우드워치_대시보드_이미지_경로]) 
-*▲ [그림 4] 주요 리소스 상태를 한눈에 파악하는 CloudWatch 대시보드*
+> CloudWatch 대시보드 이미지는 아직 문서에 첨부하지 않았습니다.
 
 ---
 
