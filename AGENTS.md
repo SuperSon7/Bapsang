@@ -9,9 +9,9 @@ Treat the current stack as the default unless the user explicitly asks for a mig
 
 ## Stack Defaults
 
-- Backend: Java 21, Spring Boot 3.x, Gradle
-- Frontend: Vanilla JavaScript, HTML, CSS, Express
-- Data: MySQL, Redis
+- Backend: Java 21, Spring Boot 3.3.x, Gradle 8.14
+- Frontend: Vanilla JavaScript, HTML, CSS, Express 5, Jest
+- Data & Storage: MySQL (H2 in tests), Redis, AWS S3
 
 Database schema, deployment setup, and infrastructure details may evolve over time.
 
@@ -21,7 +21,10 @@ Database schema, deployment setup, and infrastructure details may evolve over ti
 - `apps/frontend`: JavaScript frontend and Express-based serving layer
 - `apps/backend/docs`: backend architecture and design notes
 - `apps/frontend/docs`: frontend screenshots and project materials
+- `docs/ARCHITECTURE.md`: monorepo-wide architecture and onboarding overview
 - `docs/agent`: AI-assisted workflow notes and working agreements
+- `.agents`: shared agent skills and subagent definitions
+- `scripts/agent`: repo automation scripts for worktrees, skills sync, labels, and reviews
 
 ## Working Rules
 
@@ -37,11 +40,12 @@ Run commands from the relevant app directory, not from the repo root, unless roo
 
 ### Backend
 
-Working directory: `apps/backend`
+Working directory: `apps/backend` (use `.\gradlew.bat` on Windows)
 
-- Run tests: `./gradlew test`
-- Build: `./gradlew build`
-- Run app locally: `./gradlew bootRun`
+- Run unit tests (no external services): `./gradlew test -PincludeTags=unit`
+- Run all tests (requires local Redis on `localhost:6379`): `./gradlew test`
+- Build JAR without tests: `./gradlew bootJar -x test` (`./gradlew build` runs all tests)
+- Run app locally (requires `JWT_SECRET`, MySQL, Redis): `./gradlew bootRun`
 
 ### Frontend
 
@@ -49,7 +53,7 @@ Working directory: `apps/frontend`
 
 - Install dependencies: `npm install`
 - Run tests: `npm test`
-- Start server locally: `node server.js`
+- Start server locally (port `3000`, no `/api/v1` proxy): `node server.js`
 
 ## Coding Expectations
 
