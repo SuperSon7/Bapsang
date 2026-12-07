@@ -1,0 +1,6 @@
+description = "현재 브랜치/PR의 UI를 캡처해 DESIGN.md와 화면 스펙 기준으로 검수 (design-review 스킬). 인자: PR 번호, 앱 URL"
+prompt = """
+`.agents/skills/design-review/SKILL.md`를 읽고 그 절차를 그대로 수행해.
+대상(PR 번호, 앱 URL 등): {{args}}
+인자가 비어 있으면 현재 브랜치의 PR을 대상으로 하고, 앱 URL은 http://localhost:3000 (apps/frontend의 node server.js)을 써.
+"""

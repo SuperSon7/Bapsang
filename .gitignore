@@ -61,3 +61,11 @@ bin/
 
 # docs
 comment-refactoring.md
+
+# Agent workflow (generated / local only)
+.claude/skills/
+.claude/agents/
+docs/agent/screenshots/
+docs/agent/auth-state.json
+.gemini/skills/
+.token-usage/

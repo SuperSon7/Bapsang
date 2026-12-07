@@ -1,0 +1,5 @@
+description = "디자인 개편/새 화면의 시안 2~3개를 drafts/에 생성 (ui-draft 스킬). 인자: Issue 번호"
+prompt = """
+`.agents/skills/ui-draft/SKILL.md`를 읽고 그 절차를 그대로 수행해.
+대상 Issue: {{args}}
+"""

@@ -1,0 +1,5 @@
+description = "PR이나 계획된 변경이 레포 다른 곳에 주는 영향 분석 (impact-analysis 스킬). 인자: PR 번호 또는 Issue 번호"
+prompt = """
+`.agents/skills/impact-analysis/SKILL.md`를 읽고 그 절차를 그대로 수행해.
+대상: {{args}}
+"""

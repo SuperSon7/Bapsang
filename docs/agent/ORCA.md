@@ -1,0 +1,71 @@
+# 오르카에서 돌리는 법
+
+## 0. 처음 한 번 (체크리스트)
+
+- [ ] CLI 로그인 확인: 터미널에서 `claude`, `codex`, `gemini`, `gh auth status` 각각 실행해 구독 계정으로 로그인돼 있는지
+- [ ] 오르카에 레포 추가: Bapsang 폴더를 프로젝트로 등록
+- [ ] 오르카 Settings → Repository: 이 레포의 setup 스크립트가 `orca.yaml`에서 읽히는지 확인 (`node scripts/agent/worktree-setup.mjs`)
+- [ ] 오르카 Settings → Integrations: GitHub 연결 (Issue에서 바로 worktree 열기용)
+- [ ] 라벨 만들기: `node scripts/agent/setup-labels.mjs`
+- [ ] Codex GitHub 자동 리뷰: chatgpt.com/codex/settings/code-review 에서 이 레포의 Code review 켜기
+- [ ] (선택) 오르카 모바일 앱 페어링: 회사에서 진행 상황 확인용
+- [ ] 메인 체크아웃(레포 루트)에서 한 번: `node scripts/agent/sync-agents.mjs` → Claude가 스킬과 서브에이전트(tech-lead, designer, code-reviewer)를 보게 된다
+- [ ] 첫 작업 1: Gemini로 `/onboard` 실행 → 모노레포 `docs/ARCHITECTURE.md` PR 확인 후 머지
+- [ ] 첫 작업 2: Claude에게 "tech-lead로 docs/agent/BACKLOG-SEED.md를 Issue로 만들어" → 루트 CI Issue부터 진행
+
+## 1. 오르카 Quick Commands (Settings → Quick Commands에 등록)
+
+명령은 작은따옴표를 써야 PowerShell에서 `$`가 변수로 해석되지 않는다.
+
+| 이름 | 명령 | 언제 |
+|---|---|---|
+| 스펙 (Claude) | `claude 'tech-lead 서브에이전트로 이 브랜치의 Issue 스펙을 issue-spec 스킬대로 점검하고 보강해'` | Issue를 열고 구현 전 |
+| 화면 스펙 (Claude) | `claude 'designer 서브에이전트로 이 브랜치 Issue의 화면 스펙을 써'` | `design` 라벨일 때 |
+| 구현 (Codex) | `codex '$implement-issue 이 브랜치의 Issue를 구현하고 PR을 올려'` | 스펙 확정 후 |
+| 구현 (Claude) | `claude '/implement-issue'` | `impl:claude` 라벨일 때 |
+| CI 수정 (Codex) | `codex '$gh-fix-ci 이 브랜치 PR의 실패한 체크를 고쳐'` | PR의 CI가 빨간불일 때 |
+| 리뷰 반영 (Codex) | `codex '$gh-address-comments 내가 지정한 리뷰 지적만 반영해'` | 반영할 지적을 골라 둔 뒤 |
+| 토큰 기록 (Codex) | `codex '$token-usage-log 오늘 여기까지'` | 작업을 끝낼 때 (Issue 시작·끝은 implement-issue가 자동으로 부름) |
+| 코드 리뷰 (Claude) | `claude 'code-reviewer 서브에이전트로 이 브랜치의 PR을 리뷰해'` | Codex가 PR을 올린 뒤 |
+| 코드 리뷰 (Codex) | `codex '$code-review 이 브랜치의 PR을 리뷰해'` | Claude가 PR을 올린 뒤 (GitHub 자동 리뷰를 켰으면 생략) |
+| 디자인 검수 (Gemini) | `gemini -i '/design-review'` | `design` 라벨 PR, 앱을 띄운 상태에서 |
+| 2차 리뷰 (Gemini) | `gemini -i '/review2'` | `risky` 라벨 PR |
+| 영향 분석 (Gemini) | `gemini -i '/impact'` | `risky` 라벨 PR |
+| 프론트 실행 | `cd apps/frontend; node server.js` | 디자인 검수 전 (http://localhost:3000) |
+| 화면 캡처 | `node scripts/agent/capture.mjs` | 디자인 작업 전후 |
+| 리뷰 성적 | `node scripts/agent/review-stats.mjs` | 주 1회 |
+
+> `gemini -i '/명령'`이 슬래시 명령을 바로 실행하지 않는 버전이면 `gemini`만 실행한 뒤 `/design-review`를 직접 입력한다.
+
+## 2. Issue 하나 처리 순서 (worktree 하나)
+
+1. 오르카에서 GitHub Issue를 골라 worktree를 연다 → setup 스크립트가 스킬 동기화, `apps/*/.env` 복사, 프론트 의존성 설치를 한다.
+2. 스펙이 부실하면 **스펙 (Claude)**. `design` 라벨이면 **화면 스펙 (Claude)**.
+3. **구현 (Codex)** → PR이 올라온다.
+4. CI가 실패하면 같은 Codex 세션에 "CI 실패 고쳐"라고만 지시한다. 리뷰로 넘기지 않는다.
+5. CI 통과 후 **코드 리뷰 (Claude)**. 별도 세션을 새로 연다(구현 맥락을 모르는 상태가 핵심).
+6. `design` 라벨이면 앱을 띄우고 **디자인 검수 (Gemini)**. `risky`면 **2차 리뷰**와 **영향 분석**.
+7. 리뷰 지적 중 맞는 것만 오르카 diff에 코멘트로 달아 Codex 세션에 돌려보낸다. 리뷰 코멘트에는 👍/👎를 단다.
+8. 사람이 머지하고 오르카에서 worktree를 정리한다.
+
+**portfolio Issue는 내가 있을 때만 연다.** `learn-and-build`는 설계 선택과 실험 해석에서 내 답을 기다린다. 자기 전에 넘기는 건 `mode:delivery` Issue만.
+
+**지휘 모드(선택):** Claude 세션 하나에서 "orchestration 스킬로 #12 구현을 Codex worker에 맡기고, 끝나면 code-reviewer로 리뷰해"처럼 시키면 Claude가 오르카 worker를 띄워 단계를 넘긴다. 단계를 손으로 넘기는 것보다 편하지만 Claude 한도를 더 쓴다. 손으로 돌려보며 흐름이 익숙해진 뒤에 쓴다.
+
+**동시에 열어둘 worktree는 2~3개까지.** 한도가 있는 구독에서 그 이상은 리뷰 대기만 쌓인다.
+
+## 3. 하루 리듬 (평일)
+
+| 시간 | 누가 | 무엇을 |
+|---|---|---|
+| 퇴근 후 | 나 + Claude | 어제 PR 머지/반려, 백로그 정리, 다음 Issue 3~5개 스펙 (`ready` 라벨) |
+| 자기 전 | Codex | `ready` Issue 2~3개 구현 시작 (worktree별 세션) |
+| 낮 (회사) | Codex, Gemini | 구현 진행, 모바일 앱으로 막힌 것만 확인 |
+| 주말 | 나 + Claude | 회고(`retro`), 큰 리팩터링/디자인 개편, 리뷰 성적 보고 역할 재배치 |
+
+## 4. 한도 관리
+
+- 오르카의 사용량 표시로 Claude·Codex 리셋 시각 확인, Gemini는 CLI에서 `/stats`.
+- Claude 한도가 바닥나면: 리뷰는 Codex `$code-review`로 임시 대체(같은 회사 리뷰라는 점을 PR에 표시), 기획은 대기.
+- Codex 한도가 바닥나면: `impl:claude`로 바꾸지 말고 기다리는 게 기본. 급한 것만 Claude로.
+- 긴 세션을 하나 유지하기보다 Issue마다 새 세션을 연다(컨텍스트가 작을수록 덜 소모).

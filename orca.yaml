@@ -1,0 +1,3 @@
+scripts:
+  setup: |
+    node scripts/agent/worktree-setup.mjs

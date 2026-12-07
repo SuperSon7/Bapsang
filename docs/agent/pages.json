@@ -1,0 +1,17 @@
+{
+  "baseUrl": "http://localhost:3000",
+  "storageState": "docs/agent/auth-state.json",
+  "pages": [
+    { "name": "landing", "path": "/landing" },
+    { "name": "main", "path": "/" },
+    { "name": "ruined", "path": "/ruined" },
+    { "name": "ruined-detail", "path": "/ruined-detail" },
+    { "name": "login", "path": "/login" },
+    { "name": "signup", "path": "/signup" },
+    { "name": "post-detail", "path": "/post/1" },
+    { "name": "post-create", "path": "/post", "auth": true },
+    { "name": "post-edit", "path": "/post/1/edit", "auth": true },
+    { "name": "user-me", "path": "/user/me", "auth": true },
+    { "name": "password", "path": "/password", "auth": true }
+  ]
+}
