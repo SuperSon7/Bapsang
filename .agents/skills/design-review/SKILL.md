@@ -13,7 +13,7 @@ description: Design Reviewer 역할. UI가 바뀐 브랜치나 PR을 실제로 �
 3. 캡처: `node scripts/agent/capture.mjs --base <앱 URL> --only <바뀐 페이지 이름들>`
    - 결과: `docs/agent/screenshots/<페이지>-desktop.png`, `-mobile.png`
    - Windows에서는 설치된 Edge로 찍는다(추가 다운로드 없음). 로그인이 필요한 화면은 `docs/agent/auth-state.json`이 있어야 한다(만드는 법은 `capture.mjs` 맨 위 주석).
-4. 캡처한 이미지를 직접 열어서 본다(Gemini CLI는 `@경로`로 이미지 첨부).
+4. 캡처한 이미지 파일을 직접 열어서 본다. 코드만 읽고 판단하지 않는다.
 
 ## 2. 구현 규칙 검사 (web-design-guidelines)
 `web-design-guidelines` 스킬(목록에 없으면 `.agents/shared-skills/web-design-guidelines/SKILL.md`를 직접 읽음)로 바뀐 HTML/CSS/JS 파일(`gh pr diff --name-only`에서 `apps/frontend/` 아래)을 검사한다. 접근성, 포커스, 키보드/터치 조작, 폼, reduced motion 위반을 `파일:줄`로 모은다. 가이드라인을 가져올 수 없으면 그 사실을 코멘트에 적고 3절 체크리스트로만 검수한다.

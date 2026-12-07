@@ -14,7 +14,7 @@ const labels = [
   ["ready", "16a34a", "스펙 완료, 구현 가능"],
   ["mode:delivery", "0ea5e9", "빠르게 구현 (deliver-task)"],
   ["mode:portfolio", "7c3aed", "학습하며 구현, 사람이 설계 판단 (learn-and-build)"],
-  ["risky", "ea580c", "2차 리뷰(Gemini /review2) + 영향 분석 대상"],
+  ["risky", "ea580c", "2차 리뷰 + 영향 분석 대상 (Antigravity)"],
 ];
 
 for (const [name, color, desc] of labels) {

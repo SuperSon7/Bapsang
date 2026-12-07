@@ -2,7 +2,7 @@
 
 > 원칙 3개
 > 1. **구현한 회사 ≠ 리뷰한 회사.** Codex가 만든 PR은 Claude가, Claude가 만든 PR은 Codex가 리뷰한다.
-> 2. **각 모델은 잘하는 일에.** Claude는 판단(기획·설계·리뷰), Codex는 구현량, Gemini는 긴 컨텍스트와 이미지.
+> 2. **각 모델은 잘하는 일에.** Claude는 판단(기획·설계·리뷰), Codex는 구현량, Gemini(Antigravity CLI `agy`)는 긴 컨텍스트와 이미지.
 > 3. **기계 검사가 먼저.** 테스트·빌드가 실패한 PR은 LLM 리뷰로 넘기지 않는다.
 
 ## 역할 배치표
@@ -19,10 +19,10 @@
 | CI 수정 / 리뷰 반영 | **Codex** | [Codex] `gh-fix-ci`, `gh-address-comments`, `yeet` | — | 같은 Codex 세션에 "CI 고쳐" / "지정한 리뷰 반영해" | 추가 커밋 |
 | Code Reviewer (Codex PR 담당) | **Claude** | [B] `code-review` | `code-reviewer` 서브에이전트 | `claude` → "code-reviewer로 PR #34 리뷰" | PR 코멘트 `## 리뷰 결과` |
 | Code Reviewer (Claude PR 담당) | **Codex** | [Codex] `review-agent` + [B] `code-review` 출력 형식, GitHub 자동 리뷰 | AGENTS.md → Code Review Rules | `codex` → `$code-review` 또는 GitHub 자동 | PR 코멘트 |
-| Design Reviewer | **Gemini** | [B] `design-review` + [외부] `web-design-guidelines` | `/design-review` 명령 | `gemini` → `/design-review 34` | PR 코멘트 + 스크린샷 |
-| 레포 분석 (온보딩) | **Gemini** | [B] `repo-onboarding` | `/onboard` 명령 | `gemini` → `/onboard` | `docs/ARCHITECTURE.md` PR |
-| 영향 분석 / 2차 리뷰 | **Gemini** | [B] `impact-analysis`, `code-review` | `/impact`, `/review2` | `risky` 라벨 PR에만 | PR 코멘트 |
-| UI 시안 | **Gemini** | [B] `ui-draft` | `/ui-draft` 명령 | `gemini` → `/ui-draft 12` | `drafts/12-*.html` |
+| Design Reviewer | **Gemini (agy)** | [B] `design-review` + [외부] `web-design-guidelines` | 스킬이 곧 슬래시 명령 | `agy` → `/design-review PR 34` | PR 코멘트 + 스크린샷 |
+| 레포 분석 (온보딩) | **Gemini (agy)** | [B] `repo-onboarding` | 〃 | `agy` → `/repo-onboarding` | `docs/ARCHITECTURE.md` PR |
+| 영향 분석 / 2차 리뷰 | **Gemini (agy)** | [B] `impact-analysis`, `code-review` | 〃 | `agy` → `/impact-analysis PR 34`, `/code-review PR 34 2차 리뷰` (`risky` PR만) | PR 코멘트 |
+| UI 시안 | **Gemini (agy)** | [B] `ui-draft` | 〃 | `agy` → `/ui-draft #12` | `drafts/12-*.html` |
 | 지휘 (선택) | **Claude** | [Orca] `orchestration`, `orca-cli` | — | "orchestration으로 #12 구현을 Codex worker에 맡기고 결과 받아" | 다른 worktree의 작업 결과 |
 | 최종 결정 / 머지 | **나** | — | — | GitHub / 오르카 | 머지, 모드 확정, `needs-human` 처리 |
 
@@ -34,17 +34,17 @@
 
 ## 스킬이 어디 있고 누가 읽나
 
-| 스킬 묶음 | 원본 위치 | Codex | Claude Code | Gemini CLI |
+| 스킬 묶음 | 원본 위치 | Codex | Claude Code | Antigravity (agy) |
 |---|---|---|---|---|
-| [B] Bapsang 역할 스킬 | 레포 `.agents/skills/` | 직접 읽음 | `.claude/skills/` 사본 | 직접 읽음 |
-| [개인] deliver-task, learn-and-build, web-design-guidelines | `~/.codex/skills/` | 원본 사용 | 레포 `.agents/shared-skills/` → `.claude/skills/` 사본 | 같은 사본 → `.gemini/skills/` |
+| [B] Bapsang 역할 스킬 | 레포 `.agents/skills/` | 직접 읽음 | `.claude/skills/` 사본 | 직접 읽음 (스킬 이름이 슬래시 명령이 됨) |
+| [개인] deliver-task, learn-and-build, web-design-guidelines | `~/.codex/skills/` | 원본 사용 | 레포 `.agents/shared-skills/` → `.claude/skills/` 사본 | 필요할 때 스킬이 `.agents/shared-skills/`를 경로로 직접 읽음 |
 | [개인] design-director, token-usage-log, architecture-diagrams | `~/.codex/skills/` | 원본 사용 | 없음 | 없음 |
 | [외부] impeccable, emil-design-eng | `~/.codex/skills/` | 원본 사용 | 없음 | 없음 |
 | [Codex] review-agent, gh-fix-ci, gh-address-comments, yeet | Codex 내장/GitHub 플러그인 | 사용 | 없음 | 없음 |
-| [Orca] orchestration, orca-cli | `~/.agents/skills/` | 사용 | 오르카가 설치한 경우 | 사용 |
+| [Orca] orchestration, orca-cli | `~/.agents/skills/` | 사용 | 오르카가 설치한 경우 | 오르카가 설치한 경우 |
 | Claude 서브에이전트 | 레포 `.agents/claude-subagents/` | — | `.claude/agents/` 사본 | — |
 
-- `.claude/`와 `.gemini/skills/` 사본은 `node scripts/agent/sync-agents.mjs`가 만든다(오르카 worktree 생성 때 자동). git에는 올리지 않는다.
+- `.claude/` 사본은 `node scripts/agent/sync-agents.mjs`가 만든다(오르카 worktree 생성 때 자동). git에는 올리지 않는다.
 - 개인 스킬을 고쳤으면 `~/.codex/skills/`의 원본을 고친 뒤 `.agents/shared-skills/`에 다시 복사한다.
 - 공통 규칙은 `AGENTS.md`, 작업 방식은 `docs/agent/WORKFLOWS.md`와 `REFACTORING_PRINCIPLES.md`, 디자인 기준은 `apps/frontend/DESIGN.md`(+ `gemini.md`).
 
@@ -61,8 +61,8 @@ flowchart LR
   P --> E
   E -->|아니오| F[Codex gh-fix-ci] --> E
   E -->|예| G[다른 회사 리뷰<br/>code-review]
-  G -->|design| H[Gemini<br/>design-review + web-design-guidelines]
-  G -->|risky| I[Gemini<br/>review2 + impact]
+  G -->|design| H[agy<br/>design-review + web-design-guidelines]
+  G -->|risky| I[agy<br/>2차 code-review + impact-analysis]
   G --> J{내 판단}
   H --> J
   I --> J

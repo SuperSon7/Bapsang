@@ -23,6 +23,9 @@ description: Code Reviewer 역할. PR이나 현재 브랜치의 diff를 Issue �
 
 스타일, 네이밍 취향, 린터가 잡는 것은 보고하지 않는다.
 
+## 2차 리뷰로 요청받았을 때 (`risky` PR)
+1차 리뷰 코멘트(`## 리뷰 결과`)를 먼저 읽고 1차가 놓친 것에만 집중한다. 1차 지적을 반복하지 않는다. `리뷰어:` 줄은 `<모델명> (2nd)`로 쓴다.
+
 ## 출력 형식
 ```markdown
 ## 리뷰 결과: APPROVE | REQUEST_CHANGES

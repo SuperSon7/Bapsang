@@ -1,5 +1,0 @@
-description = "레포 전체를 읽고 docs/ARCHITECTURE.md와 AGENTS.md 프로젝트/명령 섹션을 작성 (repo-onboarding 스킬)"
-prompt = """
-`.agents/skills/repo-onboarding/SKILL.md`를 읽고 그 절차를 그대로 수행해.
-추가 요청: {{args}}
-"""

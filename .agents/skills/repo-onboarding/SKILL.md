@@ -26,4 +26,4 @@ description: 레포 전체를 읽고 docs/ARCHITECTURE.md와 AGENTS.md의 프로
 "Stack Defaults", "Repository Layout", "Commands" 섹션이 사실과 다르면 고친다. 나머지 규칙 섹션은 건드리지 않는다. AGENTS.md는 짧게 유지하는 게 이 레포 규칙이다.
 
 ## 마무리
-변경은 브랜치 `docs/onboarding`에 커밋하고 PR을 올린다(`review:claude` 라벨). 개선 후보 목록은 사람이 Issue로 만들지 결정한다.
+변경은 **현재 worktree 브랜치**에 커밋하고 draft PR을 올린다(`review:claude` 라벨). 현재 브랜치가 main일 때만 `docs/onboarding` 브랜치를 새로 만든다. 개선 후보 목록은 사람이 Issue로 만들지 결정한다.
