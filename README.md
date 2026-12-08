@@ -25,11 +25,10 @@ docs/
 
 ## Local Development
 
-백엔드는 백엔드 앱 디렉터리에서 실행합니다.
+저장소 루트에서 `.env.example`을 `.env`로 복사하고 `openssl rand -hex 32`로 만든 값을 `DB_PASSWORD`에, `openssl rand -base64 32`로 따로 만든 값을 `JWT_SECRET`에 넣습니다. 기존 MySQL 볼륨을 다시 사용할 때는 해당 계정에 설정된 비밀번호를 입력하세요. `docker compose -f compose.dev.yml up -d`로 MySQL과 Redis를 시작하고, `docker compose -f compose.dev.yml ps`에서 둘 다 `healthy`가 되면 아래 명령으로 백엔드를 실행합니다. 기본 `local` 프로필은 루트의 `.env`를 읽어 MySQL(`127.0.0.1:13306/community`)과 Redis(`127.0.0.1:16379`)에 연결합니다. 포트가 겹치면 `.env`의 `DB_PORT` 또는 `REDIS_PORT`를 바꾸세요. 루트에서 `docker compose -f compose.dev.yml down`으로 종료하면 다음 실행에도 MySQL 데이터가 유지됩니다.
 
 ```bash
 cd apps/backend
-./gradlew test
 ./gradlew bootRun
 ```
 
