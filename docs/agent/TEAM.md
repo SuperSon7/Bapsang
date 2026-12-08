@@ -4,6 +4,7 @@
 > 1. **구현한 회사 ≠ 리뷰한 회사.** Codex가 만든 PR은 Claude가, Claude가 만든 PR은 Codex가 리뷰한다.
 > 2. **각 모델은 잘하는 일에.** Claude는 판단(기획·설계·리뷰), Codex는 구현량, Gemini(Antigravity CLI `agy`)는 긴 컨텍스트와 이미지.
 > 3. **기계 검사가 먼저.** 테스트·빌드가 실패한 PR은 LLM 리뷰로 넘기지 않는다.
+> 4. **매니저가 넘기고, 사람은 결정만.** 매니저 AI가 Issue를 골라 worker를 띄우고 결과를 모은다. 사람은 진행 목록 확정, 반영할 리뷰 선택, 머지만 한다.
 
 ## 역할 배치표
 
@@ -23,7 +24,7 @@
 | 레포 분석 (온보딩) | **Gemini (agy)** | [B] `repo-onboarding` | 〃 | `agy` → `/repo-onboarding` | `docs/ARCHITECTURE.md` PR |
 | 영향 분석 / 2차 리뷰 | **Gemini (agy)** | [B] `impact-analysis`, `code-review` | 〃 | `agy` → `/impact-analysis PR 34`, `/code-review PR 34 2차 리뷰` (`risky` PR만) | PR 코멘트 |
 | UI 시안 | **Gemini (agy)** | [B] `ui-draft` | 〃 | `agy` → `/ui-draft #12` | `drafts/12-*.html` |
-| 지휘 (선택) | **Claude** | [Orca] `orchestration`, `orca-cli` | — | "orchestration으로 #12 구현을 Codex worker에 맡기고 결과 받아" | 다른 worktree의 작업 결과 |
+| **매니저 (코디네이터)** | **Codex** (교체 가능) | [B] `team-manager` + [Orca] `orchestration` | — | 메인 worktree에서 `codex` → `$team-manager` | worker 디스패치, 진행 보고, 사람 결정 요청 |
 | 최종 결정 / 머지 | **나** | — | — | GitHub / 오르카 | 머지, 모드 확정, `needs-human` 처리 |
 
 ## 모드 (Issue 라벨)

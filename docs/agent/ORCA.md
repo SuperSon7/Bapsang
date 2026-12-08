@@ -19,6 +19,7 @@
 
 | 이름 | 명령 | 언제 |
 |---|---|---|
+| **매니저 시작 (Codex)** | `codex "$team-manager ready 이슈 진행해"` | 팀을 돌릴 때 (기본) |
 | 스펙 (Claude) | `claude "tech-lead 서브에이전트로 이 브랜치의 Issue 스펙을 issue-spec 스킬대로 점검하고 보강해"` | Issue를 열고 구현 전 |
 | 화면 스펙 (Claude) | `claude "designer 서브에이전트로 이 브랜치 Issue의 화면 스펙을 써"` | `design` 라벨일 때 |
 | 구현 (Codex) | `codex "$implement-issue 이 브랜치의 Issue를 구현하고 PR을 올려"` | 스펙 확정 후 |
@@ -39,7 +40,21 @@
 >
 > **오르카 Agent Permissions를 Yolo로 두면** 오르카가 권한 생략 옵션을 작은따옴표로 감싸 붙이는데, cmd 터미널에서는 그 따옴표가 그대로 넘어가 agy가 "unexpected argument"로 종료될 수 있다. 처음에는 Manual로 두고, Yolo를 쓰려면 오르카 터미널을 PowerShell로 바꾼다.
 
-## 2. Issue 하나 처리 순서 (worktree 하나)
+## 2. 기본 방식: 매니저에게 맡기기
+
+1. 오르카에서 **메인 Bapsang worktree**의 터미널을 연다.
+2. `codex` 실행 → `$team-manager ready 이슈 진행해`
+3. 매니저가 진행할 Issue 목록과 단계별 담당을 보여준다 → "진행"이라고 답한다.
+4. 매니저가 Issue마다 새 worktree에 worker를 띄운다: (화면 스펙 Claude) → 구현 Codex → 리뷰 Claude → (디자인 검수 agy). 오르카 화면에 worktree와 터미널이 하나씩 생기는 게 보인다.
+5. 사람이 할 일은 매니저가 물을 때만: 반영할 리뷰 지적 고르기, 머지, `mode:portfolio`·`needs-human` Issue 처리. 오르카 모바일 앱으로 알림을 받으면 회사에서도 답할 수 있다.
+
+**매니저를 쓰기 전에 한 번:**
+- GitHub에서 main 브랜치 보호(PR 없이 push 금지)를 켠다. 에이전트가 실수해도 main은 안전하다.
+- 매니저가 띄운 worker는 권한 확인 창에서 멈출 수 있다. 매니저는 레포 안 작업(테스트, 커밋, draft PR)만 대신 승인하고, 나머지는 사람에게 넘긴다. 더 자동으로 돌리고 싶으면 오르카 터미널을 PowerShell로 바꾼 뒤 Agent Permissions를 Yolo로 올린다(main 보호가 켜져 있을 때만).
+- 한도: 매니저는 한 번에 Issue 2개, 실행당 4개까지만 진행한다. 매니저를 Claude로 바꾸고 싶으면 `claude` → "/team-manager"로 실행하면 된다(Claude 한도를 더 쓴다).
+
+## 3. 수동 방식: 단계를 직접 넘기기 (매니저가 막혔을 때, 흐름을 익힐 때)
+
 
 1. 오르카에서 GitHub Issue를 골라 worktree를 연다 → setup 스크립트가 스킬 동기화, `apps/*/.env` 복사, 프론트 의존성 설치를 한다.
 2. 스펙이 부실하면 **스펙 (Claude)**. `design` 라벨이면 **화면 스펙 (Claude)**.
@@ -52,20 +67,18 @@
 
 **portfolio Issue는 내가 있을 때만 연다.** `learn-and-build`는 설계 선택과 실험 해석에서 내 답을 기다린다. 자기 전에 넘기는 건 `mode:delivery` Issue만.
 
-**지휘 모드(선택):** Claude 세션 하나에서 "orchestration 스킬로 #12 구현을 Codex worker에 맡기고, 끝나면 code-reviewer로 리뷰해"처럼 시키면 Claude가 오르카 worker를 띄워 단계를 넘긴다. 단계를 손으로 넘기는 것보다 편하지만 Claude 한도를 더 쓴다. 손으로 돌려보며 흐름이 익숙해진 뒤에 쓴다.
-
 **동시에 열어둘 worktree는 2~3개까지.** 한도가 있는 구독에서 그 이상은 리뷰 대기만 쌓인다.
 
-## 3. 하루 리듬 (평일)
+## 4. 하루 리듬 (평일)
 
 | 시간 | 누가 | 무엇을 |
 |---|---|---|
 | 퇴근 후 | 나 + Claude | 어제 PR 머지/반려, 백로그 정리, 다음 Issue 3~5개 스펙 (`ready` 라벨) |
-| 자기 전 | Codex | `ready` Issue 2~3개 구현 시작 (worktree별 세션) |
+| 자기 전 | 매니저(Codex) | `$team-manager ready 이슈 진행해` → 목록 확인 후 "진행" |
 | 낮 (회사) | Codex, agy | 구현 진행, 모바일 앱으로 막힌 것만 확인 |
 | 주말 | 나 + Claude | 회고(`retro`), 큰 리팩터링/디자인 개편, 리뷰 성적 보고 역할 재배치 |
 
-## 4. 한도 관리
+## 5. 한도 관리
 
 - 오르카의 사용량 표시로 Claude·Codex 리셋 시각 확인, agy는 세션 안에서 `/context`.
 - Claude 한도가 바닥나면: 리뷰는 Codex `$code-review`로 임시 대체(같은 회사 리뷰라는 점을 PR에 표시), 기획은 대기.
