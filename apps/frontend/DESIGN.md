@@ -104,11 +104,11 @@
 | `#475569` | 2 (+fallback 2) | update-password, footer | `--body-text-color` | 3-2/3-3 |
 | `white`/`#FFFFFF` 글자 | 25 | 전체 버튼 글자 | `--text-inverse` | 전체 |
 | `white`/`#FFFFFF` 배경·테두리 | 11 | 카드, footer, update-password | `--background-light` | 전체 |
-| `#CCCCCC` | 1 | landing footer 링크(주황 위) | `--text-inverse` | 3-4 |
+| `#CCCCCC` | 1 | `landing.css`의 `.footer-links a`. 실제 배경은 흰색이다(`<footer>`에 클래스가 없어 주황 `.footer`는 적용되지 않고 `footer.css`가 적용됨). 지금 대비 1.45:1(`opacity: 0.8` 포함) | 값 대신 **규칙 삭제**: `landing.css`의 `.footer-links`, `.footer-links a`(+`:hover`)를 지우고 공통 `footer.css` 링크색 `--body-text-color`(흰 배경 7.58:1)를 따른다. `--text-inverse`는 쓰지 않는다(1:1). 승인 매핑(`--text-inverse`) 변경이므로 **오너 재확인** | 3-4 |
 | `#F8FAFC` | 1 | update-password | `--background-pale` | 3-3 |
 | `#E2E8F0` 테두리 | 1 | header 검색창 | `--border-color` | 3-2 |
-| `#E2E8F0` 배경 | 2 | post `.cancel-edit-btn:hover`, update-post `.secondary` | `--background-hover` | 3-3 |
-| `#CBD5E1` | 1 | update-post `.secondary:hover` | 기본을 `--background-muted`, hover를 `--background-hover`로 | 3-3 |
+| `#E2E8F0` 배경 | 1 | post `.cancel-edit-btn:hover` (기본은 이미 `--background-pale`) | `--background-hover` | 3-3 |
+| `#E2E8F0` 배경 + `#CBD5E1` | 1 + 1 | update-post 취소 버튼 `.auth-button.secondary` / `:hover` | 한 쌍으로 교체: 기본 `--background-muted`, hover `--background-hover`. 둘을 같은 토큰으로 두지 않는다(hover 피드백 유지). 기본이 `#E2E8F0` → `#F1F5F9`로 옅어진다. 글자 `--text-color` 대비 16.30 / 14.48 | 3-3 |
 | `#F1F5F9`, `#f1f1f1` | 1, 1 | user readonly, header 드롭다운 hover | `--background-muted` | 3-2/3-3 |
 | `#EF4444` | 3 (+fallback 3) | update-password(2), update-post 삭제 버튼 | `--error-color` | 3-3 |
 | `var(--warning-red)` | 6 | ruined(3), ruined-detail(3) | `--error-color` | 3-4 |
@@ -120,6 +120,8 @@
 | `rgba(...)` 그림자·포커스 링·오버레이 | 47 | 전체 | 범위 밖. 그림자/포커스 토큰은 후속 이슈. 그때까지 P1 예외 | 별도 |
 
 `header.css`, `toast.css`의 `var(--x, #hex)` fallback은 하드코딩으로 보지 않는다. 3-2에서 fallback만 지운다. `header.css`의 `--card-background-color`(정의 없음)는 `--background-light`로 바꾼다.
+
+**공통 footer 예외 (3-2 → 3-4 순서):** `landing.html`은 `global.css` 없이 `footer.css`를 불러온다. 그래서 3-2에서 `footer.css`를 토큰으로 바꿀 때는 색과 간격 모두 **fallback을 붙인다**(예: `color: var(--text-muted, #64748B)`, `padding: var(--space-8, 32px) var(--space-5, 20px)`). fallback이 없으면 랜딩에서 저작권 글자색은 상속값이 되고 padding 선언은 무효가 된다. fallback은 3-4에서 랜딩이 `global.css`를 불러온 뒤(4-6) 지운다. 랜딩이 불러오는 공통 CSS는 `footer.css` 하나뿐이다.
 
 ### 4-2. 글자 크기 매핑 (31종 → 8단계)
 | 토큰 | 흡수하는 값 (횟수) |
@@ -185,7 +187,7 @@
 | `--warning-red` (deprecated) | `ruined.css`에 정의, `--error-color`와 같은 값. `ruined-detail.html`은 `ruined.css`를 불러오지 않아 `ruined-detail.css`의 3곳은 **지금 정의되지 않은 값**이다 | 6곳을 `var(--error-color)`로 바꾸고 정의를 지운다. ruined-detail 배지가 빨갛게 바뀌므로 캡처로 확인. global 별칭은 만들지 않는다 |
 | `--burnt-gray` (deprecated) | `ruined.css`, `#6B7280` | `--text-muted` |
 | `--chaos-shadow` | `ruined.css` | 그림자 토큰이 생길 때까지 페이지 로컬 유지 |
-| 랜딩 `:root` | `landing.html`이 `global.css`를 안 불러오고 `landing.css`가 자체 토큰을 정의 (`--font-body`가 global보다 짧은 fallback) | `global.css`를 `landing.css`보다 먼저 로드하고 중복 `:root`를 지운다. 리셋/body 스타일이 들어오므로 캡처 확인 |
+| 랜딩 `:root` | `landing.html`이 `global.css`를 안 불러오고 `landing.css`가 자체 토큰을 정의 (`--font-body`가 global보다 짧은 fallback) | `global.css`를 `landing.css`보다 먼저 로드하고 중복 `:root`를 지운다. 리셋/body 스타일이 들어오므로 캡처 확인. 그 뒤 `footer.css` fallback 삭제(4-1). 쓰이지 않는 `.footer` 그라디언트 규칙도 함께 정리 |
 | `layout.css`, `sidebar.css` | 어디서도 불러오지 않음 | 3-2에서 삭제 여부 결정 |
 
 ### 4-7. 대비 부채 (WCAG AA, 값은 #8에서 유지)
