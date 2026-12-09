@@ -86,3 +86,30 @@ test('preserves an own-edit destination across the callback without storing toke
     expect([...storage.values()]).toEqual(['/post/123/edit']);
     expect(session.returnPath()).toBe('/post/123/edit');
 });
+
+test('return targets stay local when consumed as a browser navigation URL', async () => {
+    const origin = 'http://localhost:3000';
+    const allowed = ['/index', '/post/123?sort=new&page=2', '/post/123/edit?draft=1', '/user/me'];
+    for (const path of allowed) {
+        const { session, storage } = fixture();
+        await session.login(origin + path);
+        expect(session.returnPath()).toBe(path);
+        expect(storage.size).toBe(0);
+    }
+    // A local URL's pathname must still satisfy the final navigation invariant.
+    for (const path of ['//index', '/login/', '/auth/callback']) {
+        const { session, storage } = fixture();
+        storage.set('bapsang-return-to', origin + path);
+        const destination = session.returnPath();
+        expect(destination).toBe('/index');
+        expect(new URL(destination, origin).origin).toBe(origin);
+        expect(storage.size).toBe(0);
+    }
+});
+
+test('invalid stored return URL falls back without interrupting login', () => {
+    const { session, storage } = fixture();
+    storage.set('bapsang-return-to', 'http://');
+    expect(session.returnPath()).toBe('/index');
+    expect(storage.size).toBe(0);
+});

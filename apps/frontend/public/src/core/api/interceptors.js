@@ -16,8 +16,8 @@ const processQueue = (error, token = null) => {
     failedQueue = [];
 };
 
-export const setupInterceptors = (apiClient) => {
-    if (localAuthEnabled) return setupKeycloakInterceptors(apiClient);
+export const setupInterceptors = (apiClient, options) => {
+    if (localAuthEnabled) return setupKeycloakInterceptors(apiClient, options);
     // 요청 인터셉터
     apiClient.interceptors.request.use(
         (config) => {

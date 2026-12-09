@@ -9,26 +9,40 @@ function publicError(error) {
     return safe;
 }
 
-export function setupKeycloakInterceptors(client) {
+export function setupKeycloakInterceptors(client, { keycloakAudience } = {}) {
+    const baseURL = client.defaults.baseURL;
+    const base = new URL(baseURL, window.location.origin);
+    const firstParty = keycloakAudience === 'bapsang-api' && baseURL === '/api/v1';
     client.interceptors.request.use(async config => {
         await authReady;
-        if (/^\s*(?:[a-z][a-z\d+.-]*:|[\\/]{2})/i.test(config.url)) {
+        if (typeof config.url !== 'string' || config.baseURL !== baseURL
+            || /^\s*(?:[a-z][a-z\d+.-]*:|[\\/]{2})/i.test(config.url)) {
             throw new Error('로컬 API 경로만 사용할 수 있습니다.');
         }
-        config.baseURL = '/api/v1';
-        if (/^(?:\/api\/v1)?\/?auth\/(tokens|refresh|logout)(?:$|[/?])/.test(config.url)) {
+        // Match Axios's base + relative-path joining, then validate the resolved boundary.
+        const destination = new URL(baseURL.replace(/\/+$/, '') + '/' + config.url.replace(/^\/+/, ''), window.location.origin);
+        if (destination.origin !== base.origin
+            || !destination.pathname.startsWith(base.pathname.replace(/\/+$/, '') + '/')) {
+            throw new Error('로컬 API 경로만 사용할 수 있습니다.');
+        }
+        if (firstParty && (/^(?:\/api\/v1)?\/?auth\/(tokens|refresh|logout)(?:$|[/?])/.test(config.url)
+            || /^\/api\/v1\/auth\/(tokens|refresh|logout)(?:$|\/)/.test(destination.pathname))) {
             throw new Error('로컬 로그인은 Keycloak을 사용하세요.');
         }
-        const token = authSession?.getAccessToken();
         config.headers = config.headers || {};
+        for (const name of Object.keys(config.headers)) {
+            if (name.toLowerCase() === 'authorization') delete config.headers[name];
+        }
+        const token = firstParty && authSession?.getAccessToken();
         if (token) config.headers.Authorization = `Bearer ${token}`;
+        config.withCredentials = false;
         config.headers['Content-Type'] = 'application/json';
         return config;
     });
     client.interceptors.response.use(
         response => response.config.returnFullResponse ? response : response.data,
         async error => {
-            if (error.response?.status !== 401) throw publicError(error);
+            if (!firstParty || error.response?.status !== 401) throw publicError(error);
             const original = error.config;
             const code = error.response.data?.code || error.response.data?.errorCode;
             if (code === 'T002' && original && !original._isRetry) {
