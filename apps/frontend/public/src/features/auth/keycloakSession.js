@@ -10,9 +10,15 @@ export function createKeycloakSession(adapter, config, browser = window) {
         || browser.location.pathname.includes('/auth/pages/login/');
     const clear = () => { generation++; stopped = true; adapter.clearToken(); };
     const safePath = value => {
-        const url = new URL(value || '/index', config.origin);
-        return url.origin === config.origin && !url.pathname.startsWith('/auth/')
-            && url.pathname !== '/login' ? url.pathname + url.search : '/index';
+        try {
+            const url = new URL(value || '/index', config.origin);
+            const path = url.pathname + url.search;
+            // Validate the exact value consumed by location.replace, after normalization.
+            const destination = new URL(path, config.origin);
+            return url.origin === config.origin && destination.origin === config.origin
+                && /^\/(?![\\/])/.test(path) && !url.pathname.startsWith('/auth/')
+                && url.pathname.replace(/\/+$/, '') !== '/login' ? path : '/index';
+        } catch { return '/index'; }
     };
     const ready = adapter.init({
         ...(isLogin ? {} : { onLoad: 'check-sso' }),
