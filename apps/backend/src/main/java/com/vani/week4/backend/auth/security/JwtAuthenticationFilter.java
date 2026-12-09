@@ -15,6 +15,7 @@ import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.util.AntPathMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -36,6 +37,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final AntPathMatcher pathMatcher = new AntPathMatcher();
     private final JwtTokenProvider jwtTokenProvider;
     private final ObjectMapper objectMapper;
+    private final ObjectProvider<LocalKeycloakAuthenticator> localKeycloak;
 
     //필터 제외 경로 목록
     private static final String[] EXCLUDED_PATHS = {
@@ -73,6 +75,24 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
 
         Optional<String> token = extractToken(request);
+
+        var keycloak = localKeycloak.getIfAvailable();
+        if (keycloak != null) {
+            if (token.isEmpty()) {
+                setErrorResponse(response, "T001", "Token is empty");
+                return;
+            }
+            try {
+                var user = keycloak.authenticate(token.get());
+                request.setAttribute("authenticatedUserId", user.getId());
+                request.setAttribute("role", user.getUserRole());
+            } catch (LocalKeycloakAuthenticator.Rejected e) {
+                setErrorResponse(response, e.getMessage(), "Access token rejected");
+                return;
+            }
+            filterChain.doFilter(request, response);
+            return;
+        }
 
         // 토큰이 없다면 토큰 없음 오류
         //TODO 블랙리스트 추가시 변경 필수, 권한 설정 필요
