@@ -4,6 +4,11 @@ AI implementation/experiment evidence, 2026-12-09. D2 is the owner's
 [recorded decision](https://github.com/SuperSon7/Bapsang/issues/24#issuecomment-7553254077).
 Owner experiment interpretation and final explanation remain pending.
 
+Drafts: [realm #34](https://github.com/SuperSon7/Bapsang/pull/34),
+[session #35](https://github.com/SuperSon7/Bapsang/pull/35),
+[API #36](https://github.com/SuperSon7/Bapsang/pull/36),
+[MPA/UI #37](https://github.com/SuperSon7/Bapsang/pull/37).
+
 ## Scope and reproduction
 
 Frontend stack is based on PR #22 (`6f7a086`), with separate session, API, and
@@ -75,6 +80,6 @@ performed. This is a pre-existing backend issue, not fixed or hidden by changing
 its tests. Owner review should track it separately. #14 had no merged tests;
 the new legacy baseline covers its requested branches without closing #14.
 
-Checks: frontend Jest and isolated backend Gradle results are recorded in the
-draft PR; `bootJar` and `git diff --check` passed. Cleanup stops only recorded
+Checks: frontend Jest 52/52 and isolated backend Gradle 34/34 passed, as did
+`bootJar` and `git diff --check`. Cleanup stopped only recorded
 owned server PIDs and this Compose project; verification volumes are retained.
