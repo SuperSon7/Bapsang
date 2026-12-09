@@ -1,3 +1,6 @@
+import { localAuthEnabled } from '/src/features/auth/authSession.js';
+import { setupKeycloakInterceptors } from './keycloakInterceptors.js';
+
 let isRefreshing = false; // 토큰 갱신 중 여부 확인용
 let failedQueue = []; // 갱신을 기다리는 요청 대기열
 
@@ -14,6 +17,7 @@ const processQueue = (error, token = null) => {
 };
 
 export const setupInterceptors = (apiClient) => {
+    if (localAuthEnabled) return setupKeycloakInterceptors(apiClient);
     // 요청 인터셉터
     apiClient.interceptors.request.use(
         (config) => {
