@@ -7,7 +7,7 @@ const lambdaClient = axios.create({
     withCredentials: false
 });
 
-// ✅ 같은 인터셉터 적용 (토큰 갱신 로직 포함)
+// Legacy auth is unchanged; local Keycloak grants no audience to this image service.
 setupInterceptors(lambdaClient);
 
 export default lambdaClient;
