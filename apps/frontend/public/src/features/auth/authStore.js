@@ -1,7 +1,7 @@
 /**
  * 인증 상태 및 사용자 정보를 관리하는 전역 저장소
- * localStorage를 사용하여 모든 탭에서 사용자 정보 공유
- * 토큰과 사용자 정보 모두 localStorage에 저장
+ * 기본 모드는 기존 localStorage 사용을 유지한다.
+ * 로컬 Keycloak 모드는 토큰과 사용자 정보를 메모리에만 보관한다.
  */
 let localSession;
 let memoryUser = null;
@@ -9,7 +9,7 @@ const localMode = Boolean(window.LOCAL_AUTH);
 const localReady = localMode ? import('/src/features/auth/authSession.js').then(async module => {
     await module.authReady;
     localSession = module.authSession;
-    const path = location.pathname;
+    const path = location.pathname.replace(/\/+$/, '') || '/';
     if (path === '/password' || path === '/signup' || /\/auth\/pages\/(settings|signup)\//.test(path)) {
         location.replace('/login?reason=managed');
     } else if (path === '/post' || /^\/post\/[^/]+\/edit$/.test(path) || path.startsWith('/user/')

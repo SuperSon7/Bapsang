@@ -23,6 +23,10 @@ let newImageFile = null; // 새로 업로드할 이미지 파일
 
 // 페이지 초기화
 async function initPage() {
+    if (window.LOCAL_AUTH) {
+        await window.authStore.ready;
+        if (!window.authStore.isAuthenticated()) return;
+    }
     try {
         // 기존 게시글 데이터 가져오기
         currentPost = await getPost(postId);
@@ -41,6 +45,7 @@ async function initPage() {
         }
 
     } catch (error) {
+        if (window.LOCAL_AUTH && error.response?.status === 401) return;
         console.error('게시글 조회 실패:', error);
         alert('게시글을 불러올 수 없습니다.');
         window.location.href = '/index';

@@ -6,7 +6,7 @@ function bootstrap({ path = '/user/me', status = 200, code, enabled = true } = {
     const values = new Map([['accessToken', 'obsolete'], ['currentUser', '{}']]);
     const storage = { removeItem: k => values.delete(k), getItem: k => values.get(k), setItem: (k,v) => values.set(k,v) };
     const location = { origin: 'http://localhost:3000', pathname: path, search: '', replace: jest.fn(), reload: jest.fn() };
-    const session = { ready: Promise.resolve(true), getAccessToken: () => 'memory-access', clear: jest.fn() };
+    const session = { ready: Promise.resolve(true), getAccessToken: () => 'memory-access', clear: jest.fn(), isLoggingOut: () => false };
     const user = { id: 'local-id', nickname: 'SyntheticA' };
     const listeners = {};
     const window = { LOCAL_AUTH: enabled ? { origin: location.origin, issuer: 'http://localhost:18080/realms/bapsang-local' } : null,
@@ -53,6 +53,14 @@ test('flag off leaves legacy storage and bootstrap behavior intact', async () =>
     expect(f.values.get('accessToken')).toBe('obsolete');
 });
 
+test('a failed request cannot replace an in-progress RP logout navigation', async () => {
+    const f = bootstrap();
+    await f.authReady;
+    f.session.isLoggingOut = () => true;
+    f.goToLogin();
+    expect(f.location.replace).not.toHaveBeenCalled();
+});
+
 test('local authStore keeps user data in memory and refuses legacy token writes', async () => {
     const storage = { getItem: jest.fn(), setItem: jest.fn(), removeItem: jest.fn() };
     const module = { authReady: Promise.resolve(), authSession: { getAccessToken: () => 'memory', clear: jest.fn() } };
@@ -66,4 +74,27 @@ test('local authStore keeps user data in memory and refuses legacy token writes'
     expect(window.authStore.getAccessToken()).toBe('memory');
     expect(storage.setItem).not.toHaveBeenCalled();
     expect(storage.getItem).not.toHaveBeenCalled();
+});
+
+test.each([false, true])('edit page preserves the local authentication redirect (authenticated=%s)', async authenticated => {
+    const edit = fs.readFileSync('public/src/features/posts/pages/edit/update-post.js', 'utf8');
+    const init = edit.slice(edit.indexOf('async function initPage()'), edit.indexOf('// 기존 이미지 삭제 버튼'));
+    const getPost = jest.fn().mockRejectedValue({ response: { status: 401 } });
+    const alert = jest.fn();
+    const window = { LOCAL_AUTH: {}, location: { href: '/login?reason=session' },
+        authStore: { ready: Promise.resolve(), isAuthenticated: () => authenticated } };
+    const run = vm.runInNewContext(`${init}\ninitPage`, { window, getPost, postId: 'synthetic', alert, console });
+    await run();
+    expect(alert).not.toHaveBeenCalled();
+    expect(window.location.href).toBe('/login?reason=session');
+    expect(getPost).toHaveBeenCalledTimes(authenticated ? 1 : 0);
+});
+
+test.each(['/post/', '/post/123/edit/', '/user/me/'])('local protected route %s waits for restoration and redirects if absent', async pathname => {
+    const module = { authReady: Promise.resolve(false), authSession: { getAccessToken: () => null }, goToLogin: jest.fn() };
+    const window = { LOCAL_AUTH: {} };
+    const script = source('authStore').replace("import('/src/features/auth/authSession.js')", 'Promise.resolve(module)');
+    vm.runInNewContext(script, { window, module, location: { pathname }, console });
+    await window.authStore.ready;
+    expect(module.goToLogin).toHaveBeenCalledTimes(1);
 });

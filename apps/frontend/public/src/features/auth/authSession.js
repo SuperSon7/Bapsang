@@ -30,7 +30,7 @@ export const authReady = localAuthEnabled ? (async () => {
 })().catch(() => { authSession?.clear(); return false; }) : Promise.resolve(false);
 
 export function goToLogin(reason = 'session') {
-    if (loginRedirectStarted) return;
+    if (loginRedirectStarted || authSession?.isLoggingOut()) return;
     loginRedirectStarted = true;
     authSession?.clear();
     window.authStore?.clearAuth();
