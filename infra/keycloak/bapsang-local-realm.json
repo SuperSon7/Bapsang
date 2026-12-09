@@ -1,0 +1,67 @@
+{
+  "realm": "bapsang-local",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "clients": [
+    {
+      "clientId": "bapsang-api",
+      "protocol": "openid-connect",
+      "bearerOnly": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false
+    },
+    {
+      "clientId": "bapsang-local-smoke",
+      "description": "Local verification only; does not decide the frontend architecture (D2).",
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://127.0.0.1:${KEYCLOAK_SMOKE_PORT}/callback"],
+      "webOrigins": [],
+      "attributes": {"pkce.code.challenge.method": "S256"},
+      "defaultClientScopes": ["basic", "profile", "email"],
+      "protocolMappers": [{
+        "name": "bapsang-api-audience",
+        "protocol": "openid-connect",
+        "protocolMapper": "oidc-audience-mapper",
+        "config": {"included.client.audience": "bapsang-api", "access.token.claim": "true", "id.token.claim": "false"}
+      }]
+    },
+    {
+      "clientId": "admin-cli",
+      "enabled": false,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false
+    }
+  ],
+  "users": [
+    {
+      "id": "00000000-0000-4000-8000-000000000025",
+      "username": "synthetic-a",
+      "firstName": "Synthetic", "lastName": "A",
+      "email": "synthetic-a@example.invalid",
+      "enabled": true, "emailVerified": true,
+      "requiredActions": [], "credentials": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000026",
+      "username": "synthetic-b",
+      "firstName": "Synthetic", "lastName": "B",
+      "email": "synthetic-b@example.invalid",
+      "enabled": true, "emailVerified": true,
+      "requiredActions": [], "credentials": []
+    }
+  ]
+}
