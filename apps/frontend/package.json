@@ -22,5 +22,8 @@
   "bugs": {
     "url": "https://github.com/100-hours-a-week/3-vani-kim-community-fe/issues"
   },
-  "homepage": "https://github.com/100-hours-a-week/3-vani-kim-community-fe#readme"
+  "homepage": "https://github.com/100-hours-a-week/3-vani-kim-community-fe#readme",
+  "devDependencies": {
+    "http-proxy-middleware": "^3.0.11"
+  }
 }
