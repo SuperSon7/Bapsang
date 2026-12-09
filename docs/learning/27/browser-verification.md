@@ -13,14 +13,14 @@ copied into those PR diffs. An isolated verification worktree combines PR #33
 Compose project `bapsang-issue27-20261209` uses fresh synthetic credentials and
 volumes: MySQL 23327, Redis 26328, Keycloak 28030, frontend 28031, backend 28032.
 Only local profiles, the explicit flag, and synthetic AWS signing values are used.
-No cloud resources, uploads, deployment or merges are part of this verification.
+No cloud resources, uploads, deployment or PR merges are part of this verification.
 
 Run the #30 Compose stack with the realm-client slice, set the same exact
 `FRONTEND_ORIGIN=http://localhost:28031` in Compose and frontend, enable the #33
 backend and explicitly link synthetic A/B subjects to their existing users.
 Frontend: `NODE_ENV=development`, `KEYCLOAK_ENABLED=true`, `PORT=28031`,
 `KEYCLOAK_ORIGIN=http://localhost:28030`, `BACKEND_URL=http://127.0.0.1:28032`.
-Default/production ignore the Keycloak flag and preserve legacy auth.
+Flag-off/default and production preserve legacy auth; production ignores the flag.
 
 ## Observed results
 
