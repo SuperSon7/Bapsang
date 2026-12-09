@@ -36,6 +36,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+    jest.restoreAllMocks();
     if (frontend && frontend.exitCode === null && frontend.signalCode === null) {
         const exited = once(frontend, 'exit');
         frontend.kill();
@@ -98,10 +99,12 @@ test('returns a gateway error when the backend is down and keeps serving pages',
     expect((await client.get('/login')).status).toBe(200);
 });
 
-test('preserves the production API fallback and never contacts the upstream', async () => {
+test('preserves the production API fallback with the container PM2 environment', async () => {
     const received = jest.fn((_req, res) => res.end());
     upstream.on('request', received);
-    const client = await startFrontend('production');
+    jest.replaceProperty(process, 'env', { ...process.env, NODE_ENV: 'production' });
+    const pm2Env = require('./pm2/ecosystem.config').apps[0].env;
+    const client = await startFrontend({ ...process.env, ...pm2Env }.NODE_ENV);
     const response = await client.get('/api/v1/posts');
     expect(response.status).toBe(404);
     expect(response.headers['content-type']).toContain('text/html');
