@@ -121,7 +121,19 @@
 
 `header.css`, `toast.css`의 `var(--x, #hex)` fallback은 하드코딩으로 보지 않는다. 3-2에서 fallback만 지운다. `header.css`의 `--card-background-color`(정의 없음)는 `--background-light`로 바꾼다.
 
-**공통 footer 예외 (3-2 → 3-4 순서):** `landing.html`은 `global.css` 없이 `footer.css`를 불러온다. 그래서 3-2에서 `footer.css`를 토큰으로 바꿀 때는 색과 간격 모두 **fallback을 붙인다**(예: `color: var(--text-muted, #64748B)`, `padding: var(--space-8, 32px) var(--space-5, 20px)`). fallback이 없으면 랜딩에서 저작권 글자색은 상속값이 되고 padding 선언은 무효가 된다. fallback은 3-4에서 랜딩이 `global.css`를 불러온 뒤(4-6) 지운다. 랜딩이 불러오는 공통 CSS는 `footer.css` 하나뿐이다.
+**공통 footer 예외 (3-2 → 3-4 순서):** `landing.html`은 `global.css` 없이 `footer.css`를 불러온다(랜딩이 불러오는 공통 CSS는 이것 하나). 랜딩에서 쓸 수 있는 토큰은 `landing.css` `:root`의 `--primary-color`, `--text-color`, `--body-text-color`, `--background-light`, `--background-pale`, `--font-*`뿐이다. 그래서 3-2에서 `footer.css`를 바꿀 때 **이 밖의 토큰(색·간격·글자 크기·줄 높이)은 모두 fallback을 붙인다.** fallback 값은 토큰 값과 같게 쓴다. fallback이 없으면 랜딩에서 그 선언이 무효가 된다. 상속 속성은 부모 값을 받는다. 글자색은 `body`의 `#475569`, 글자 크기는 16px, 줄 높이는 `normal`이 된다(랜딩 `body`에 line-height가 없음). padding/margin은 0이 된다.
+
+| `footer.css` 현재 | 3-2 교체 (fallback 포함) |
+|---|---|
+| `footer` `padding: 30px 20px` | `padding: var(--space-8, 32px) var(--space-5, 20px)` |
+| `footer` `color: #94A3B8` | `color: var(--text-muted, #64748B)` |
+| `footer` `font-size: 14px` | `font-size: var(--font-size-sm, 0.875rem)` |
+| `.footer-links` `margin-bottom: 15px` | `margin-bottom: var(--space-4, 16px)` |
+| `.footer-links a` `margin: 0 10px` | `margin: 0 var(--space-3, 12px)` |
+| `.footer-info p` `margin: 5px 0` | `margin: var(--space-1, 4px) 0` |
+| `.footer-info p` `line-height: 1.6` | `line-height: var(--line-height-base, 1.6)` |
+
+바뀌는 값(30→32px 등)은 4-3 반올림 규칙에 따른 3-2의 의도된 변화다. 랜딩에 이미 있는 토큰(배경 `#FFFFFF`, 테두리 `#0F172A`, 링크 `#475569`, hover `#F97316`)은 fallback 없이 써도 된다. fallback은 3-4에서 랜딩이 `global.css`를 불러온 뒤(4-6) 지운다.
 
 ### 4-2. 글자 크기 매핑 (31종 → 8단계)
 | 토큰 | 흡수하는 값 (횟수) |
@@ -187,7 +199,7 @@
 | `--warning-red` (deprecated) | `ruined.css`에 정의, `--error-color`와 같은 값. `ruined-detail.html`은 `ruined.css`를 불러오지 않아 `ruined-detail.css`의 3곳은 **지금 정의되지 않은 값**이다 | 6곳을 `var(--error-color)`로 바꾸고 정의를 지운다. ruined-detail 배지가 빨갛게 바뀌므로 캡처로 확인. global 별칭은 만들지 않는다 |
 | `--burnt-gray` (deprecated) | `ruined.css`, `#6B7280` | `--text-muted` |
 | `--chaos-shadow` | `ruined.css` | 그림자 토큰이 생길 때까지 페이지 로컬 유지 |
-| 랜딩 `:root` | `landing.html`이 `global.css`를 안 불러오고 `landing.css`가 자체 토큰을 정의 (`--font-body`가 global보다 짧은 fallback) | `global.css`를 `landing.css`보다 먼저 로드하고 중복 `:root`를 지운다. 리셋/body 스타일이 들어오므로 캡처 확인. 그 뒤 `footer.css` fallback 삭제(4-1). 쓰이지 않는 `.footer` 그라디언트 규칙도 함께 정리 |
+| 랜딩 `:root` | `landing.html`이 `global.css`를 안 불러오고 `landing.css`가 자체 토큰을 정의 (`--font-body`가 global보다 짧은 fallback) | `global.css`를 `landing.css`보다 먼저 로드하고 중복 `:root`를 지운다. 리셋/body 스타일이 들어오므로 캡처 확인. 그 뒤 `footer.css`의 fallback(색·간격·글자 크기·줄 높이 전부, 4-1 공통 footer 예외 표)을 삭제한다. 쓰이지 않는 `.footer` 그라디언트 규칙도 함께 정리 |
 | `layout.css`, `sidebar.css` | 어디서도 불러오지 않음 | 3-2에서 삭제 여부 결정 |
 
 ### 4-7. 대비 부채 (WCAG AA, 값은 #8에서 유지)
