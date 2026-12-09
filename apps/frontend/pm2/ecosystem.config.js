@@ -11,7 +11,7 @@ module.exports = {
 
         // 환경 변수 설정
         env: {
-            NODE_ENV: 'development',
+            NODE_ENV: process.env.NODE_ENV || 'development',
         },
         env_production: {
             NODE_ENV: 'production',

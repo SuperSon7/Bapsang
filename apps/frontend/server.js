@@ -4,7 +4,23 @@ const path = require('path');
 const app = express();
 const port = process.env.PORT || 3000;
 
-// Routes
+if (app.get('env') === 'development') {
+    const { createProxyMiddleware } = require('http-proxy-middleware');
+    app.use(createProxyMiddleware({
+        target: process.env.BACKEND_URL || 'http://localhost:8080',
+        pathFilter: pathname => pathname === '/api/v1' || pathname.startsWith('/api/v1/'),
+        cookieDomainRewrite: '',
+        // Spring scopes the cookie to /auth/refresh. Both refresh and logout consume it.
+        cookiePathRewrite: { '/auth/refresh': '/api/v1/auth' },
+        proxyTimeout: 5000,
+        on: {
+            error(_error, _req, res) {
+                if (res.headersSent) return res.destroy();
+                res.status(502).json({ message: 'Local backend unavailable' });
+            },
+        },
+    }));
+}
 
 // Main Routes
 app.get('/', (req, res) => {
@@ -78,7 +94,7 @@ const server = app.listen(port, () => {
     if (process.send) {
         process.send('ready');
     }
-    console.log(`Server started on port ${port}`);
+    console.log(`Server started on port ${server.address().port}`);
 });
 
 process.on('SIGINT', () => {
