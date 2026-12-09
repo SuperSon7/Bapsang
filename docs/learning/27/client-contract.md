@@ -26,8 +26,9 @@ The official adapter retains PKCE verifier, nonce and state temporarily in its
 callback storage; these are transaction metadata, not authentication tokens.
 The app stores only a validated same-origin return path in sessionStorage.
 Every new document restores via the IdP session and verifies `/users/me` before
-rendering authenticated actions. Silent SSO blocked by browser policy requires
-an explicit login; the login page does not silently retry. T004 and E401-1 go to
+rendering authenticated actions. This MPA needs the browser to allow the local
+IdP session cookie in its silent SSO iframe; blocking it prevents restoration
+after document changes. The login page does not silently retry. T004 and E401-1 go to
 an explained login state, preserving D6's forced-login behavior without a loop.
 RP logout POST uses an ID-token hint and removes the temporary form and memory.
 
