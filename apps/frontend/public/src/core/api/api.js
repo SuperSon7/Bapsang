@@ -10,7 +10,7 @@ const apiClient = axios.create({
     withCredentials: true
 });
 
-setupInterceptors(apiClient);
+setupInterceptors(apiClient, { keycloakAudience: 'bapsang-api' });
 
 export default apiClient;
 
