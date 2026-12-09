@@ -9,6 +9,29 @@
   "ssoSessionMaxLifespan": 36000,
   "clients": [
     {
+      "clientId": "bapsang-local-web",
+      "description": "D2 local-only MPA client; all tokens stay in browser memory.",
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["${BAPSANG_FRONTEND_ORIGIN}/auth/callback", "${BAPSANG_FRONTEND_ORIGIN}/auth/silent-check-sso.html"],
+      "webOrigins": ["${BAPSANG_FRONTEND_ORIGIN}"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${BAPSANG_FRONTEND_ORIGIN}/login"
+      },
+      "defaultClientScopes": ["basic", "profile", "email"],
+      "protocolMappers": [{
+        "name": "bapsang-api-audience",
+        "protocol": "openid-connect",
+        "protocolMapper": "oidc-audience-mapper",
+        "config": {"included.client.audience": "bapsang-api", "access.token.claim": "true", "id.token.claim": "false"}
+      }]
+    },
+    {
       "clientId": "bapsang-api",
       "protocol": "openid-connect",
       "bearerOnly": true,

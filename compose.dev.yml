@@ -43,6 +43,7 @@ services:
       KC_HEALTH_ENABLED: "true"
       KC_METRICS_ENABLED: "true"
       KEYCLOAK_SMOKE_PORT: ${KEYCLOAK_SMOKE_PORT:-18081}
+      BAPSANG_FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000}
     ports:
       - "127.0.0.1:${KEYCLOAK_PORT:-18080}:8080"
     volumes:
