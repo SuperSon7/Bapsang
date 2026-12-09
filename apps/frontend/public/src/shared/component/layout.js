@@ -31,6 +31,7 @@ async function fetchLayoutAndInitialize() {
 
 function initializeLayoutFunctionality() {
     if (localAuthEnabled) document.querySelector('a[href="/signup"]')?.remove();
+    if (localAuthEnabled) document.querySelector('a[href="/password"]')?.remove();
     // Render any icons that were just injected
     if (window.lucide) {
         lucide.createIcons();
