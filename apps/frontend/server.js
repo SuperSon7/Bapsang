@@ -78,7 +78,7 @@ const server = app.listen(port, () => {
     if (process.send) {
         process.send('ready');
     }
-    console.log(`Server started on port ${port}`);
+    console.log(`Server started on port ${server.address().port}`);
 });
 
 process.on('SIGINT', () => {
