@@ -3,7 +3,22 @@
  * localStorage를 사용하여 모든 탭에서 사용자 정보 공유
  * 토큰과 사용자 정보 모두 localStorage에 저장
  */
+let localSession;
+let memoryUser = null;
+const localMode = Boolean(window.LOCAL_AUTH);
+const localReady = localMode ? import('/src/features/auth/authSession.js').then(async module => {
+    await module.authReady;
+    localSession = module.authSession;
+    const path = location.pathname;
+    if (path === '/password' || path === '/signup' || /\/auth\/pages\/(settings|signup)\//.test(path)) {
+        location.replace('/login?reason=managed');
+    } else if (path === '/post' || /^\/post\/[^/]+\/edit$/.test(path) || path.startsWith('/user/')
+        || /\/features\/(posts\/pages\/(create|edit)|user\/pages)\//.test(path)) {
+        if (!localSession?.getAccessToken()) module.goToLogin();
+    }
+}) : Promise.resolve();
 window.authStore = {
+    ready: localReady,
     /**
      * 사용자 정보를 localStorage에 저장
      * @param {Object} userData - 사용자 정보 객체
@@ -14,6 +29,7 @@ window.authStore = {
      * @param {string} [userData.presignedProfileImageUrl] - 프로필 이미지 URL
      */
     setUser: function(userData) {
+        if (localMode) { memoryUser = userData; return; }
         if (!userData) {
             console.warn('authStore.setUser: userData가 제공되지 않았습니다.');
             return;
@@ -26,6 +42,7 @@ window.authStore = {
      * @returns {Object|null} 사용자 정보 객체 또는 null
      */
     getUser: function() {
+        if (localMode) return memoryUser;
         const userData = localStorage.getItem('currentUser');
         return userData ? JSON.parse(userData) : null;
     },
@@ -78,6 +95,7 @@ window.authStore = {
      * - localStorage의 액세스 토큰
      */
     clearAuth: function() {
+        if (localMode) { memoryUser = null; localSession?.clear(); }
         localStorage.removeItem('currentUser');
         localStorage.removeItem('accessToken');
     },
@@ -87,6 +105,7 @@ window.authStore = {
      * @returns {boolean} 로그인 여부
      */
     isAuthenticated: function() {
+        if (localMode) return Boolean(localSession?.getAccessToken());
         const token = localStorage.getItem('accessToken');
         const user = this.getUser();
         return !!(token && user);
@@ -97,6 +116,7 @@ window.authStore = {
      * @returns {string|null} 액세스 토큰 또는 null
      */
     getAccessToken: function() {
+        if (localMode) return localSession?.getAccessToken();
         return localStorage.getItem('accessToken');
     },
 
@@ -105,6 +125,7 @@ window.authStore = {
      * @param {string} token - 액세스 토큰
      */
     setAccessToken: function(token) {
+        if (localMode) throw new Error('Local tokens are managed in memory by Keycloak');
         if (!token) {
             console.warn('authStore.setAccessToken: 토큰이 제공되지 않았습니다.');
             return;

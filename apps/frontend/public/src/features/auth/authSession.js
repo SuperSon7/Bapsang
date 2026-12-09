@@ -11,8 +11,20 @@ export const authReady = localAuthEnabled ? (async () => {
     }
     const { default: Keycloak } = await import('/auth/keycloak.js');
     authSession = createKeycloakSession(new Keycloak({ oidcProvider: config.issuer, clientId: config.clientId }), config);
-    return authSession.ready;
-})().catch(() => false) : Promise.resolve(false);
+    const authenticated = await authSession.ready;
+    if (authenticated) {
+        const response = await fetch('/api/v1/users/me', {
+            headers: { Authorization: `Bearer ${authSession.getAccessToken()}` }, credentials: 'omit',
+        });
+        if (!response.ok) {
+            const data = await response.json().catch(() => ({}));
+            goToLogin(data.code === 'T004' ? 'unlinked' : 'session');
+            return false;
+        }
+        window.authStore?.setUser(await response.json());
+    }
+    return authenticated;
+})().catch(() => { authSession?.clear(); return false; }) : Promise.resolve(false);
 
 export function goToLogin(reason = 'session') {
     authSession?.clear();

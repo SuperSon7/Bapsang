@@ -1,5 +1,9 @@
 import { login } from "/src/features/auth/api/authApi.js";
 import { getUser } from "/src/features/user/api/userApi.js";
+import { localAuthEnabled } from '/src/features/auth/authSession.js';
+import { initializeLocalLogin } from './localLogin.js';
+
+if (localAuthEnabled) initializeLocalLogin();
 
 /**
  * 로그인 폼 제출 이벤트 처리
@@ -11,6 +15,7 @@ import { getUser } from "/src/features/user/api/userApi.js";
 document.getElementById('login-form').addEventListener('submit', async (event) => {
     // 폼의 기본 동작(페이지 리로드) 방지
     event.preventDefault();
+    if (localAuthEnabled) return;
 
     // 입력된 이메일과 비밀번호 값 가져오기
     const emailValue = document.getElementById('email').value;
@@ -19,7 +24,6 @@ document.getElementById('login-form').addEventListener('submit', async (event) =
     try {
         // 1. 로그인 API 호출하여 토큰 발급
         const response = await login(emailValue, passwordValue);
-        console.log('로그인 응답:', response);
 
         if (!response?.authHeader) {
             throw new Error('토큰을 받지 못했습니다.');

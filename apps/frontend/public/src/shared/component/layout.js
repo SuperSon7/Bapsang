@@ -1,5 +1,6 @@
 import { logout } from "/src/features/auth/api/authApi.js";
 import { getUser } from "/src/features/user/api/userApi.js";
+import { localAuthEnabled, authReady, authSession } from '/src/features/auth/authSession.js';
 
     // Initialize all functionality
     fetchLayoutAndInitialize();
@@ -29,6 +30,7 @@ async function fetchLayoutAndInitialize() {
 }
 
 function initializeLayoutFunctionality() {
+    if (localAuthEnabled) document.querySelector('a[href="/signup"]')?.remove();
     // Render any icons that were just injected
     if (window.lucide) {
         lucide.createIcons();
@@ -42,6 +44,7 @@ function initializeLayoutFunctionality() {
 }
 
 async function handleAuthUIState() {
+    await window.authStore?.ready;
     const loggedInView = document.getElementById('logged-in-view');
     const loggedOutView = document.getElementById('logged-out-view');
     const currentPath = window.location.pathname;
@@ -53,6 +56,7 @@ async function handleAuthUIState() {
 
     // Special handling for login/signup pages: always hide right-side nav
     const isLoginPage =
+        currentPath === '/auth/callback' ||
         currentPath === '/login' ||
         currentPath.includes('/auth/pages/login/');
 
@@ -102,6 +106,7 @@ async function loadUserProfile() {
             }
         }
     } catch (error) {
+        if (localAuthEnabled) return; // Local interceptor owns the reason and redirect.
         console.error('Failed to load user profile:', error);
         if (error.response && error.response.status === 401) {
             console.log('Token expired. Clearing auth and redirecting to login.');
@@ -150,6 +155,7 @@ async function handleLogout() {
         );
 
         if (confirmed) {
+            if (localAuthEnabled) { await authReady; await authSession.logout(); window.authStore.clearAuth(); return; }
             logout().catch(error => console.error('Server logout failed:', error));
             window.authStore.clearAuth();
             window.toast.info("로그아웃되었습니다.");
@@ -158,6 +164,7 @@ async function handleLogout() {
     } else {
         // Fallback to browser confirm if toast system not available
         if (confirm("정말 로그아웃하시겠습니까?")) {
+            if (localAuthEnabled) { await authReady; await authSession.logout(); window.authStore.clearAuth(); return; }
             logout().catch(error => console.error('Server logout failed:', error));
             window.authStore.clearAuth();
             window.location.href = '/login';
