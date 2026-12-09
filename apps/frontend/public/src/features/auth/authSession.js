@@ -2,6 +2,7 @@ import { createKeycloakSession } from './keycloakSession.js';
 
 export const localAuthEnabled = Boolean(window.LOCAL_AUTH);
 export let authSession = null;
+let loginRedirectStarted = false;
 export const authReady = localAuthEnabled ? (async () => {
     const config = window.LOCAL_AUTH;
     if (location.origin !== config.origin) throw new Error('Local authentication origin mismatch');
@@ -11,10 +12,26 @@ export const authReady = localAuthEnabled ? (async () => {
     }
     const { default: Keycloak } = await import('/auth/keycloak.js');
     authSession = createKeycloakSession(new Keycloak({ oidcProvider: config.issuer, clientId: config.clientId }), config);
-    return authSession.ready;
-})().catch(() => false) : Promise.resolve(false);
+    window.addEventListener('pagehide', () => authSession.clear());
+    window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+    const authenticated = await authSession.ready;
+    if (authenticated) {
+        const response = await fetch('/api/v1/users/me', {
+            headers: { Authorization: `Bearer ${authSession.getAccessToken()}` }, credentials: 'omit',
+        });
+        if (!response.ok) {
+            const data = await response.json().catch(() => ({}));
+            goToLogin(data.code === 'T004' ? 'unlinked' : response.status >= 500 ? 'unavailable' : 'session');
+            return false;
+        }
+        window.authStore?.setUser(await response.json());
+    }
+    return authenticated;
+})().catch(() => { authSession?.clear(); return false; }) : Promise.resolve(false);
 
 export function goToLogin(reason = 'session') {
+    if (loginRedirectStarted || authSession?.isLoggingOut()) return;
+    loginRedirectStarted = true;
     authSession?.clear();
     window.authStore?.clearAuth();
     const query = new URLSearchParams({ reason, redirect: location.pathname + location.search });

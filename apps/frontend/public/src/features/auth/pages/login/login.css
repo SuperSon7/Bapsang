@@ -61,3 +61,11 @@
     color: var(--primary-color);
     font-weight: 500;
 }
+
+.local-auth .auth-button {
+    color: var(--text-color);
+}
+
+.local-auth [role="status"] {
+    word-break: keep-all;
+}
