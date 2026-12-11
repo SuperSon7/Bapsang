@@ -116,12 +116,12 @@
 /* 뒤집힌 로고 */
 .ruined-page .logo span {
     display: inline-block;
-    transform: rotate(180deg);
+    transform: none;
     transition: transform 0.6s ease;
 }
 
 .ruined-page .logo:hover span {
-    transform: rotate(360deg);
+    transform: none;
 }
 
 /* =================================
@@ -202,15 +202,15 @@
     transform-style: preserve-3d;
     transition: transform 0.3s ease;
     /* 기본 180도 회전 + 랜덤 회전 */
-    transform: rotate(180deg);
+    transform: none;
 }
 
 .ruined-card[data-rotation] {
-    transform: rotate(calc(180deg + var(--rotation, 0) * 1deg));
+    transform: none;
 }
 
 .ruined-card:hover {
-    transform: rotate(calc(180deg + var(--rotation, 0) * 1deg)) translateY(-10px);
+    transform: none;
 }
 
 .card-flipper {
@@ -220,6 +220,11 @@
     transform-style: preserve-3d;
     transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
 }
+.empty-link { display: inline-flex; align-items: center; min-height: 44px; margin-top: var(--space-4); color: var(--text-color); text-decoration: underline; }
+.ruined-container { word-break: keep-all; }
+.ruined-container .glitch { animation: none; }
+.ruined-container .page-subtitle small, .ruined-container .chaos-footer p { color: var(--body-text-color); font-size: var(--font-size-md); }
+@media (prefers-reduced-motion: reduce) { .ruined-page * { animation: none; transition: none; } }
 
 .ruined-card.is-flipped .card-flipper {
     transform: rotateY(180deg);
@@ -447,5 +452,12 @@
     }
     75% {
         transform: rotate(calc(var(--rotation, 0) * 1deg)) translateX(5px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ruined-page *, .ruined-page *::before, .ruined-page *::after {
+        animation: none !important;
+        transition: none !important;
     }
 }
