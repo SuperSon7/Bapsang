@@ -72,7 +72,7 @@ test('generic OIDC adapter reaches the configured account console without unsupp
         await createKeycloakSession(adapter, config, browser).account();
         assert.equal(destination.origin + destination.pathname, config.issuer + '/account');
         assert.equal(destination.searchParams.get('referrer'), config.clientId);
-        assert.equal(destination.searchParams.get('referrer_uri'), config.origin + '/index');
+        assert.equal(destination.searchParams.get('referrer_uri'), config.origin + '/auth/callback');
     `;
     expect(() => execFileSync(process.execPath, ['--input-type=module', '-e', script], { stdio: 'pipe' })).not.toThrow();
 });

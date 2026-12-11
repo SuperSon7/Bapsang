@@ -40,7 +40,7 @@ export function createKeycloakSession(adapter, config, browser = window) {
             // Generic OIDC adapters cannot construct Keycloak account URLs.
             const account = new URL(`${config.issuer.replace(/\/$/, '')}/account`);
             account.searchParams.set('referrer', config.clientId);
-            account.searchParams.set('referrer_uri', `${config.origin}/index`);
+            account.searchParams.set('referrer_uri', callback);
             browser.location.assign(account.href);
         },
         async login(path) {
