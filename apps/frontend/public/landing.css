@@ -280,7 +280,7 @@ body {
 /* Initial Scattered Positions using Transform (Final aggressive adjustment) */
 .polaroid-1 { transform: translate(-250%, -200%) rotate(-20deg); }
 .polaroid-2 { transform: translate(220%, -160%) rotate(15deg); }
-.polaroid-3 { transform: translate(-220%, -80%) rotate(10deg); }
+.polaroid-3 { z-index: 1; transform: translate(-220%, -80%) rotate(10deg); }
 .polaroid-4 { transform: translate(150%, -100%) rotate(-15deg); }
 .polaroid-5 { transform: translate(-300%, -50%) rotate(8deg); }
 .polaroid-6 { transform: translate(50%, -220%) rotate(5deg); }
