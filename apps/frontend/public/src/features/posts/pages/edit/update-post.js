@@ -2,6 +2,10 @@ import { getPost, updatePost } from "/src/features/posts/api/postApi.js";
 import { getPresignUrl, uploadToS3 } from "/src/shared/utils/imageApi.js";
 import { renderImagePreview, isFileSizeValid } from "/src/shared/utils/fileUtils.js";
 import { showLoading, hideLoading, updateLoadingMessage } from "/src/shared/utils/loadingUtil.js";
+import { editorState } from '/src/features/posts/pages/editorState.js';
+const editor = editorState(document.getElementById('update-post-form'));
+const submitButton = document.getElementById('update-btn');
+submitButton.disabled = true;
 
 // URL에서 게시글 ID 가져오기
 const path = window.location.pathname;
@@ -26,6 +30,7 @@ async function initPage() {
     try {
         // 기존 게시글 데이터 가져오기
         currentPost = await getPost(postId);
+        submitButton.disabled = false;
 
         // 폼에 기존 데이터 채우기
         document.getElementById('title').value = currentPost.title;
@@ -42,8 +47,7 @@ async function initPage() {
 
     } catch (error) {
         console.error('게시글 조회 실패:', error);
-        alert('게시글을 불러올 수 없습니다.');
-        window.location.href = '/index';
+        editor.message('레시피를 불러오지 못했어요. 새로고침해 다시 시도해 주세요.');
     }
 }
 
@@ -115,6 +119,8 @@ document.getElementById('cancel-btn').addEventListener('click', () => {
 // 게시글 수정 폼 제출
 document.getElementById('update-post-form').addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (!currentPost || !editor.begin()) return;
+    let navigating = false;
 
     const title = document.getElementById('title').value.trim();
     const content = document.getElementById('content').value.trim();
@@ -148,6 +154,7 @@ document.getElementById('update-post-form').addEventListener('submit', async (ev
                 );
 
                 updateLoadingMessage('이미지 업로드 중...');
+                editor.message('사진을 업로드하는 중이에요…');
                 await uploadToS3(presignedData.presignedUrl, newImageFile);
                 postImageKey = presignedData.objectKey;
 
@@ -155,6 +162,7 @@ document.getElementById('update-post-form').addEventListener('submit', async (ev
                 console.error('이미지 업로드 실패:', error);
                 hideLoading();
                 window.toast.error('이미지 업로드에 실패했습니다. 다시 시도해주세요.');
+                editor.message('사진 업로드에 실패했어요. 입력은 보존되어 있어요. 다시 시도해 주세요.');
                 return;
             }
         } else if (!isCurrentImageRemoved && currentPost.contentDetail.postImageUrl) {
@@ -175,16 +183,19 @@ document.getElementById('update-post-form').addEventListener('submit', async (ev
         // 게시글 수정 API 호출
         // postImageKey가 undefined인 경우 서버에서 기존 이미지를 유지하도록 처리
         updateLoadingMessage('게시글 수정 중...');
+        editor.message('레시피를 저장하는 중이에요…');
         const updatedPost = await updatePost(postId, title, content, postImageKey ?? undefined);
 
         updateLoadingMessage('완료! 이동 중...');
         window.toast.success('게시글이 수정되었습니다.');
+        navigating = true;
         setTimeout(() => {
             window.location.href = `/post/${postId}`;
         }, 1000);
 
     } catch (error) {
         console.error('게시글 수정 실패:', error);
+        editor.message('저장하지 못했어요. 입력은 보존되어 있어요. 다시 시도해 주세요.');
         hideLoading();
 
         if (error.response && error.response.status === 403) {
@@ -194,6 +205,8 @@ document.getElementById('update-post-form').addEventListener('submit', async (ev
         } else {
             window.toast.error('게시글 수정에 실패했습니다. 다시 시도해주세요.');
         }
+    } finally {
+        if (!navigating) editor.finish();
     }
 });
 
