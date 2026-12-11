@@ -37,7 +37,8 @@ export function renderPost(post) {
     const content = post.contentDetail.content || '';
     const lead = document.getElementById('post-lead');
     const firstParagraph = content.trim().split(/\n\s*\n/)[0];
-    lead.textContent = firstParagraph.length > 180 ? `${firstParagraph.slice(0, 180)}…` : firstParagraph;
+    const leadCharacters = Array.from(firstParagraph);
+    lead.textContent = leadCharacters.length > 180 ? `${leadCharacters.slice(0, 180).join('')}…` : firstParagraph;
     lead.hidden = !firstParagraph;
 
     document.getElementById('post-likes').textContent = post.stats.likeCount;
