@@ -63,6 +63,37 @@ const assert = require('node:assert/strict');
             assert.equal(await page.locator('[data-comment-id="leaf"] > .comment-actions').isVisible(), true);
         }
         assert.deepEqual(errors, []);
+        for (const scenario of ['retry', 'delayed-empty']) {
+            const creation = await browser.newPage();
+            await creation.addInitScript(() => {
+                localStorage.setItem('accessToken', 'test-only');
+                localStorage.setItem('currentUser', JSON.stringify({ nickname: 'owner' }));
+            });
+            const created = { ...comment('new'), author: { nickname: 'owner' } };
+            let reads = 0, release;
+            const heldRead = new Promise(resolve => { release = resolve; });
+            await creation.route('**/api/v1/posts/1', route => route.fulfill({ json: item }));
+            await creation.route('**/api/v1/posts/1/comments*', async route => {
+                if (route.request().method() === 'POST') return route.fulfill({ json: created });
+                reads++;
+                if (reads === 1 && scenario === 'retry') return route.fulfill({ status: 500, json: {} });
+                if (scenario === 'delayed-empty') await heldRead;
+                return route.fulfill({ json: { items: scenario === 'retry' ? [created, comment('old')] : [], hasMore: false } });
+            });
+            await creation.goto(`${process.env.UI_BASE || 'http://localhost:3388'}/post/1`);
+            if (scenario === 'retry') await creation.getByRole('button', { name: '댓글 다시 불러오기' }).waitFor();
+            else await creation.waitForFunction(() => document.getElementById('comment-more').disabled);
+            await creation.locator('#comment-input').fill('new comment');
+            await creation.locator('#comment-submit-btn').click();
+            await creation.locator('#comment-list > [data-comment-id="new"]').waitFor();
+            if (scenario === 'retry') await creation.locator('#comment-more').click();
+            else release();
+            await creation.waitForFunction(() => !document.getElementById('comment-more').disabled);
+            assert.equal(await creation.locator('#comment-list > [data-comment-id="new"]').count(), 1);
+            assert.equal(await creation.locator('#comment-status').textContent(), '');
+            assert.equal(await creation.locator('#comment-list > li').count(), scenario === 'retry' ? 2 : 1);
+            await creation.close();
+        }
         console.log('PASS: feed/comment retry preserves rows, raw microsecond cursors forwarded, duplicate roots suppressed, null author and nested replies render');
     } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
