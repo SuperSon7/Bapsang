@@ -234,7 +234,8 @@ body {
 
 .cta-button:hover {
     transform: translateX(-50%) translateY(-3px);
-    background-color: var(--text-color);
+    background-color: var(--text-inverse);
+    color: var(--text-color);
 }
 
 /* Polaroid Styles */
@@ -278,7 +279,7 @@ body {
 /* Initial Scattered Positions using Transform (Final aggressive adjustment) */
 .polaroid-1 { transform: translate(-250%, -200%) rotate(-20deg); }
 .polaroid-2 { transform: translate(220%, -160%) rotate(15deg); }
-.polaroid-3 { transform: translate(-180%, -80%) rotate(10deg); }
+.polaroid-3 { transform: translate(-220%, -80%) rotate(10deg); }
 .polaroid-4 { transform: translate(150%, -100%) rotate(-15deg); }
 .polaroid-5 { transform: translate(-300%, -50%) rotate(8deg); }
 .polaroid-6 { transform: translate(50%, -220%) rotate(5deg); }
@@ -475,11 +476,11 @@ section.hero-section { background: var(--text-color); }
 .landing-nav a { padding-inline: var(--space-3); }
 .landing-header .logo { font-size: var(--font-size-xl); }
 .landing-header .logo, .landing-nav { flex-shrink: 0; }
-.hero-content { background: var(--text-color); width: calc(100% - 2 * var(--space-6)); max-width: 52rem; padding: var(--space-6); border-radius: var(--radius-md); }
+.hero-content { background: transparent; width: calc(100% - 2 * var(--space-6)); max-width: 40rem; padding: var(--space-6); border-radius: var(--radius-md); }
 .hero-content h1 { font-size: var(--font-size-3xl); word-break: keep-all; text-wrap: balance; }
 .hero-content p { color: var(--text-inverse); word-break: keep-all; }
 .cta-button { white-space: nowrap; min-height: 44px; }
-.landing-header a:focus-visible, .cta-button:focus-visible { outline: 2px solid var(--action-color); outline-offset: 2px; }
+.landing-header a:focus-visible, .cta-button:focus-visible { outline: 2px solid var(--text-inverse); outline-offset: 2px; }
 @media (min-width: 768px) { .hero-content h1 { font-size: var(--font-size-4xl); } }
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
