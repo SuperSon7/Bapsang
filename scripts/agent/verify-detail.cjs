@@ -36,7 +36,10 @@ const fs = require('node:fs');
             if (width === 375) assert.ok(input.y + input.height <= bar.y);
             for (commentState of ['empty', 'error']) {
                 await page.reload();
-                await page.waitForFunction(() => document.getElementById('comment-status').textContent.length > 0);
+                await page.waitForFunction(state => {
+                    const status = document.getElementById('comment-status').textContent;
+                    return state === 'empty' ? status.includes('첫 댓글') : status.includes('다시 시도');
+                }, commentState);
                 await page.locator('#comment-input').fill('new comment');
                 await page.locator('#comment-submit-btn').click();
                 await page.locator('[data-comment-id="new"]').waitFor();
