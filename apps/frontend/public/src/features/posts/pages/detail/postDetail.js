@@ -144,7 +144,6 @@ function setupCommentPaging(postId, initialPage) {
     const list = document.getElementById('comment-list');
     const button = document.getElementById('comment-more');
     const status = document.getElementById('comment-status');
-    const seen = new Set();
     let cursor;
     let busy = false;
     const append = page => {
@@ -153,15 +152,14 @@ function setupCommentPaging(postId, initialPage) {
             throw new Error('Invalid or repeated comment cursor');
         }
         for (const comment of page.items) {
-            if (seen.has(comment.commentId)) continue;
+            if (Array.from(list.children).some(row => row.dataset.commentId === String(comment.commentId))) continue;
             const element = renderComment(comment);
             list.append(element);
-            seen.add(comment.commentId);
         }
         cursor = page.nextCursor;
         button.hidden = !page.hasMore;
         button.textContent = '댓글 더보기';
-        status.textContent = seen.size ? '' : '첫 댓글을 남겨보세요.';
+        status.textContent = list.children.length ? '' : '첫 댓글을 남겨보세요.';
     };
     const load = async () => {
         if (busy) return;
