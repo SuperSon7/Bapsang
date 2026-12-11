@@ -31,7 +31,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let animationFrameId = null;
 
     // Don't run animation on mobile where polaroids are hidden
-    if (window.innerWidth <= 768) {
+    if (window.innerWidth <= 768 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        document.querySelectorAll('.reveal').forEach(element => element.classList.add('visible'));
         return;
     }
 
