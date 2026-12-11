@@ -11,7 +11,7 @@ export function editorState(form) {
         error.className = 'editor-error';
         input.setAttribute('aria-describedby', error.id);
         input.after(error);
-        return { input, error, limit: id === 'title' ? 255 : 10000 };
+        return { input, error, limit: id === 'title' ? 100 : 10000 };
     });
     let pending = false;
     return {
