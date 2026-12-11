@@ -2,6 +2,8 @@ import { creatPost } from "/src/features/posts/api/postApi.js";
 import { getPresignUrl, uploadToS3 } from "/src/shared/utils/imageApi.js"
 import { renderImagePreview, isFileSizeValid } from "/src/shared/utils/fileUtils.js";
 import { showLoading, hideLoading, updateLoadingMessage } from "/src/shared/utils/loadingUtil.js";
+import { editorState } from '/src/features/posts/pages/editorState.js';
+const editor = editorState(document.getElementById('post-form'));
 const imageInput = document.getElementById('image-input');
 const imagePreview = document.getElementById('image-preview');
 const DEFAULT_AVATAR_IMAGE = 'assets/user.png'
@@ -32,6 +34,8 @@ imageInput.addEventListener('change', (event) => {
 document.getElementById('post-form').addEventListener('submit', async (event) => {
     // 폼의 기본 동작 방지하기
     event.preventDefault();
+    if (!editor.begin()) return;
+    let navigating = false;
 
     // 즉시 로딩 표시
     showLoading('게시글 작성 준비 중...');
@@ -61,6 +65,7 @@ document.getElementById('post-form').addEventListener('submit', async (event) =>
                 hideLoading();
                 // TODO: serverError.response.data.message 처럼 좀 더 구체적으로
                 window.toast.error('이미지 업로드 준비에 실패했습니다. (파일 크기/타입 확인)');
+                editor.message('사진 업로드 준비에 실패했어요. 입력은 보존되어 있어요. 다시 시도해 주세요.');
                 return;
             }
             console.log('url요청 끝')
@@ -68,18 +73,21 @@ document.getElementById('post-form').addEventListener('submit', async (event) =>
 
             try {
                 updateLoadingMessage('이미지 업로드 중...');
+                editor.message('사진을 업로드하는 중이에요…');
                 await uploadToS3(presignedUrl, imageFile);
 
             } catch (error) {
                 console.error('이미지 업로드 실패:', error);
                 hideLoading();
                 window.toast.error('이미지 업로드 오류, 다시 시도해 주세요.');
+                editor.message('사진 업로드에 실패했어요. 입력은 보존되어 있어요. 다시 시도해 주세요.');
                 return;
             }
         }
 
         console.log('s3에 업로드 요청')
         updateLoadingMessage('게시글 작성 중...');
+        editor.message('레시피를 저장하는 중이에요…');
         const newPost = await creatPost(title, content, postImageKey);
 
         if (newPost) {
@@ -90,6 +98,7 @@ document.getElementById('post-form').addEventListener('submit', async (event) =>
 
         //받아온 데이터 보관
         sessionStorage.setItem("tempPost", JSON.stringify(newPost));
+        navigating = true;
         setTimeout(() => {
             window.location.href = `/post/${newPost.postId}`;
         }, 1000);
@@ -98,5 +107,8 @@ document.getElementById('post-form').addEventListener('submit', async (event) =>
         console.log(error);
         hideLoading();
         window.toast.error('게시글 생성에 실패하였습니다.');
+        editor.message('저장하지 못했어요. 입력은 보존되어 있어요. 다시 시도해 주세요.');
+    } finally {
+        if (!navigating) editor.finish();
     }
 });
