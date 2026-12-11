@@ -236,6 +236,7 @@ body {
     transform: translateX(-50%) translateY(-3px);
     background-color: var(--text-inverse);
     color: var(--text-color);
+    text-decoration: none;
 }
 
 /* Polaroid Styles */
@@ -480,7 +481,8 @@ section.hero-section { background: var(--text-color); }
 .hero-content h1 { font-size: var(--font-size-3xl); word-break: keep-all; text-wrap: balance; }
 .hero-content p { color: var(--text-inverse); word-break: keep-all; }
 .cta-button { white-space: nowrap; min-height: 44px; }
-.landing-header a:focus-visible, .cta-button:focus-visible { outline: 2px solid var(--text-inverse); outline-offset: 2px; }
+.landing-header a:focus-visible { outline: 2px solid var(--text-color); outline-offset: 2px; }
+.cta-button:focus-visible { outline: 2px solid var(--text-inverse); outline-offset: 2px; }
 @media (min-width: 768px) { .hero-content h1 { font-size: var(--font-size-4xl); } }
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
