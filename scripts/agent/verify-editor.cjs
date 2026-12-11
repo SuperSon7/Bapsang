@@ -40,6 +40,12 @@ const fs = require('node:fs');
             if (mode === 'edit') {
                 await page.locator('#image').setInputFiles({ name: 'test.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9ioAAAAASUVORK5CYII=', 'base64') });
                 await page.locator('#new-image-preview').waitFor({ state: 'visible' });
+                await submit.click();
+                await page.waitForFunction(() => document.querySelector('.editor-status').textContent.includes('사진 업로드에 실패'));
+                assert.equal(await page.locator('#content').inputValue(), '보존할 내용');
+                assert.equal(await page.locator('#image').evaluate(el => el.files.length), 1);
+                assert.equal(writes, 1);
+                await page.waitForTimeout(350);
                 await page.locator('#remove-new-image').click();
                 assert.equal(await page.locator('#new-image-preview').isVisible(), false);
             }
