@@ -28,11 +28,17 @@ export function renderPost(post) {
 
     if (postImageElem && postImageUrl) {
         postImageElem.src = postImageUrl;
+        postImageElem.alt = post.title;
     } else {
-        console.warn("'post-img' <img> 태그를 찾을 수 없습니다.")
+        postImageElem.hidden = true;
     }
 
     document.getElementById("post-body").textContent = post.contentDetail.content;
+    const content = post.contentDetail.content || '';
+    const lead = document.getElementById('post-lead');
+    const firstParagraph = content.trim().split(/\n\s*\n/)[0];
+    lead.textContent = firstParagraph.length > 180 ? `${firstParagraph.slice(0, 180)}…` : firstParagraph;
+    lead.hidden = !firstParagraph;
 
     document.getElementById('post-likes').textContent = post.stats.likeCount;
     document.getElementById('post-views').textContent = post.stats.viewCount;
