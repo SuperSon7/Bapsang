@@ -15,6 +15,8 @@
 
     /* Color states (DESIGN.md 3-1) */
     --primary-hover: #EA580C;
+    --action-color: #9A3412;
+    --error-text: #B91C1C;
     --text-muted: #64748B;
     --text-inverse: #FFFFFF;
     --background-muted: #F1F5F9;
