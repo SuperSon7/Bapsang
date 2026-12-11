@@ -9,6 +9,34 @@ const fs = require('node:fs');
             const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion });
             await page.goto(`${process.env.UI_BASE || 'http://localhost:3390'}/landing`);
             await page.evaluate(() => document.fonts.ready);
+            if (width > 768) {
+                await page.waitForFunction(() => Array.from(document.querySelectorAll('.polaroid')).every(el => el.getAnimations().length === 0));
+                const occlusion = await page.evaluate(() => {
+                    const failures = [];
+                    for (const element of document.querySelectorAll('.caption, .hero-content h1, .hero-content p')) {
+                        const owner = element.closest('.polaroid');
+                        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+                        while (walker.nextNode()) {
+                            const node = walker.currentNode;
+                            for (let i = 0; i < node.length; i++) {
+                                if (!node.textContent[i].trim()) continue;
+                                const range = document.createRange();
+                                range.setStart(node, i); range.setEnd(node, i + 1);
+                                const rect = range.getBoundingClientRect();
+                                const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
+                                const top = document.elementFromPoint(x, y);
+                                if (owner?.classList.contains('polaroid-3')) {
+                                    if (!element.contains(top)) failures.push(`caption 3 hidden: ${node.textContent[i]}`);
+                                } else if (top?.closest('.polaroid-3')) {
+                                    failures.push(`photo 3 covers: ${element.textContent}`);
+                                }
+                            }
+                        }
+                    }
+                    return failures;
+                });
+                assert.deepEqual(occlusion, []);
+            }
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
             for (const control of await page.locator('.landing-header a, .cta-button').all()) {
                 const r = await control.boundingBox();
