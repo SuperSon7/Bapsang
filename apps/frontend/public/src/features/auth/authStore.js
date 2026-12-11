@@ -12,7 +12,7 @@ const localReady = localMode ? import('/src/features/auth/authSession.js').then(
     const path = location.pathname.replace(/\/+$/, '') || '/';
     if (path === '/password' || path === '/signup' || /\/auth\/pages\/(settings|signup)\//.test(path)) {
         try { await localSession.account(); }
-        catch { location.replace('/login?reason=unavailable'); }
+        catch { location.replace('/login?reason=managed'); }
     } else if (path === '/post' || /^\/post\/[^/]+\/edit$/.test(path) || path.startsWith('/user/')
         || /\/features\/(posts\/pages\/(create|edit)|user\/pages)\//.test(path)) {
         if (!localSession?.getAccessToken()) module.goToLogin();
