@@ -130,8 +130,15 @@ async function checkCommentDelete(postId, commentId, commentLi) {
     if (confirmed) {
         try {
             await deleteComment(postId, commentId);
-            // 성공시 DOM에서 제거
-            commentLi.remove();
+            if (commentLi.querySelector(':scope > .reply-list')?.children.length) {
+                commentLi.dataset.authorNickname = '';
+                commentLi.dataset.commentContent = '';
+                commentLi.querySelector(':scope > .comment-header .author-id').textContent = '삭제된 댓글';
+                commentLi.querySelector(':scope > .comment-content').textContent = '삭제된 댓글입니다.';
+                commentLi.querySelector(':scope > .comment-actions').hidden = true;
+            } else {
+                commentLi.remove();
+            }
             window.toast.success('댓글이 삭제되었습니다.');
         } catch (error) {
             console.error('댓글 삭제 실패:', error);
