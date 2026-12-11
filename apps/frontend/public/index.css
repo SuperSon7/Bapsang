@@ -631,3 +631,7 @@
         font-size: 1.5rem;
     }
 }
+
+@media (prefers-reduced-motion: reduce) {
+    .infinite-scroll-trigger.loading::before { animation: none; }
+}

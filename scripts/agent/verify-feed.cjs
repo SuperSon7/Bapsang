@@ -26,6 +26,8 @@ const items = Array.from({ length: 8 }, (_, i) => ({ postId: String(i + 1), titl
             assert.equal(columns, width === 375 ? 1 : width === 1279 ? 3 : 4);
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
             assert.equal(await page.locator('.card-image:visible, .category-badge:visible, .card-excerpt:visible').count(), 0);
+            assert.equal(await page.locator('.view-number:visible').count(), items.length);
+            assert.equal(await page.locator('.view-number').first().innerText(), '3');
             await page.screenshot({ path: `${output}/data-${width}.png`, fullPage: true });
             await page.locator('.post-card-inner').first().focus();
             await page.keyboard.press('Enter');
