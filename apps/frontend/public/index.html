@@ -30,31 +30,20 @@
                 <p class="page-subtitle">우리 가족의 특별한 레시피를 공유해보세요</p>
             </div>
 
-            <!-- 카테고리 필터 -->
-            <div class="category-filter-wrapper">
-                <div class="category-filter">
-                    <button class="category-pill active" data-category="all">전체</button>
-                    <button class="category-pill" data-category="korean">한식</button>
-                    <button class="category-pill" data-category="western">양식</button>
-                    <button class="category-pill" data-category="chinese">중식</button>
-                    <button class="category-pill" data-category="japanese">일식</button>
-                    <button class="category-pill" data-category="dessert">디저트</button>
-                    <button class="category-pill" data-category="snack">간식</button>
-                    <button class="category-pill" data-category="side">반찬</button>
-                </div>
-            </div>
-
             <div class="post-section">
                 <div class="post-creation">
-                    <a href="/post">
-                        <button type="button" class="create-post-btn">
+                    <a href="/post" class="create-post-btn">
                             <i data-lucide="plus"></i>
                             <span>레시피 작성</span>
-                        </button>
                     </a>
                 </div>
 
                 <div class="post-grid-container">
+                </div>
+                <div class="feed-feedback">
+                    <p id="feed-status" role="status" aria-live="polite"></p>
+                    <button id="feed-retry" type="button" hidden>다시 불러오기</button>
+                    <a id="empty-action" href="/post" hidden>첫 레시피 기록하기</a>
                 </div>
 
                 <div id="infinite-scroll-trigger" class="infinite-scroll-trigger"></div>
@@ -68,7 +57,7 @@
     <div id="footer-placeholder"></div>
 
     <!-- 모달 -->
-    <div id="post-modal" class="modal">
+    <dialog id="post-modal" class="modal" aria-labelledby="preview-title">
         <div class="modal-backdrop"></div>
         <div class="modal-content">
             <button class="modal-close" aria-label="닫기">
@@ -80,7 +69,7 @@
                 </div>
                 <div class="modal-info">
                     <span class="modal-category">카테고리</span>
-                    <h2 class="modal-title">제목</h2>
+                    <h2 class="modal-title" id="preview-title">제목</h2>
                     <div class="modal-author">
                         <img src="" alt="" class="modal-author-avatar">
                         <div class="modal-author-info">
@@ -110,19 +99,14 @@
                 </div>
             </div>
         </div>
-    </div>
+    </dialog>
     <template id="post-item-template">
         <div class="post-card">
-            <div class="post-card-inner" data-post-id="">
+            <button type="button" class="post-card-inner" data-post-id="">
                 <!-- 이미지 영역 -->
                 <div class="card-image-wrapper">
                     <img src="" alt="" class="card-image">
-                    <div class="card-overlay">
-                        <span class="view-count">
-                            <i data-lucide="eye"></i>
-                            <span class="view-number">0</span>
-                        </span>
-                    </div>
+
                 </div>
                 <!-- 콘텐츠 영역 -->
                 <div class="card-content">
@@ -137,6 +121,10 @@
                         <span class="author-name">작성자</span>
                     </div>
                     <div class="card-stats">
+                        <span class="stat-item view-count" aria-label="조회수">
+                            <i data-lucide="eye"></i>
+                            <span class="view-number">0</span>
+                        </span>
                         <span class="stat-item">
                             <i data-lucide="heart"></i>
                             <span class="like-count">0</span>
@@ -147,7 +135,7 @@
                         </span>
                     </div>
                 </div>
-            </div>
+            </button>
         </div>
     </template>
 
