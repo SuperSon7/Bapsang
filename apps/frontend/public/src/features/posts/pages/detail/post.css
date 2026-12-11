@@ -672,19 +672,43 @@
     }
 }
 
-@media (max-width: 480px) {
-    .post-stats {
-        flex-wrap: wrap;
-        gap: 12px;
-    }
-
-    .post-likes-section {
-        width: 100%;
-        justify-content: space-between;
-    }
-
-    .like-button {
-        flex: 1;
-        justify-content: center;
-    }
+[hidden] { display: none !important; }
+.post-lead {
+    font-family: var(--font-heading);
+    font-size: var(--font-size-2xl);
+    line-height: var(--line-height-relaxed);
+    color: var(--text-color);
+    margin-bottom: var(--space-8);
+    overflow-wrap: anywhere;
+}
+#post-body, .post-title, .comment-content { overflow-wrap: anywhere; }
+.post :is(button, .comment-jump) { min-height: 44px; }
+.post :focus-visible { outline: 2px solid var(--text-color); outline-offset: 2px; }
+.like-button:hover, .like-button.liked { color: var(--action-color); }
+.comment-create input { min-width: 0; scroll-margin-block: var(--space-20); }
+.comment-create input::placeholder { color: var(--text-muted); }
+.comment-create button { background: var(--action-color); }
+.post-stats {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 900;
+    justify-content: space-around;
+    flex-wrap: nowrap;
+    padding: var(--space-2) var(--space-4) calc(var(--space-2) + env(safe-area-inset-bottom));
+    background: var(--background-light);
+}
+.post-stats .view-stat { display: none; }
+body { padding-bottom: calc(var(--space-20) + env(safe-area-inset-bottom)); }
+.post:has(.post-comment:focus-within) .post-stats { visibility: hidden; }
+@media (min-width: 768px) {
+    body { padding-bottom: 0; }
+    .post-stats { position: static; justify-content: flex-start; padding: var(--space-5) var(--space-8); }
+    .post-stats .view-stat { display: flex; }
+    .post:has(.post-comment:focus-within) .post-stats { visibility: visible; }
+}
+@media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .post * { transition: none; animation: none; }
 }

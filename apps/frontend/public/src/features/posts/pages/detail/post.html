@@ -27,7 +27,8 @@
 
     <main>
         <div class="main-container">
-            <article class="post" id="post-container">
+            <p id="post-status" role="status">레시피를 불러오는 중이에요…</p>
+            <article class="post" id="post-container" hidden>
             <!--JS로 동적 렌더링 -->
 
                 <header class="post-header">
@@ -44,7 +45,7 @@
 
                         <!--수정/삭제 케밥 메뉴 -->
                         <div class="post-actions">
-                            <button type="button" class="post-more-btn" id="post-more-btn" style="display: none;">
+                            <button type="button" class="post-more-btn" id="post-more-btn" aria-label="게시글 관리" style="display: none;">
                                 <i data-lucide="more-vertical"></i>
                             </button>
                             <ul class="post-more-menu" id="post-more-menu">
@@ -55,34 +56,38 @@
                 </header>
 
                 <div class="post-content">
+                    <p id="post-lead" class="post-lead" hidden></p>
                     <img src="" id="post-img" alt="">
                     <p id="post-body"></p>
                 </div>
 
                 <div class="post-stats">
                     <div class="stat-item post-likes-section">
-                        <button type="button" id="like-button" class="like-button">
+                        <button type="button" id="like-button" class="like-button" aria-pressed="false">
                             <i data-lucide="heart" class="like-icon"></i>
                             <span class="like-text">좋아요</span>
                         </button>
                         <span class="stat-count" id="post-likes">0</span>
                     </div>
-                    <div class="stat-item">
+                    <div class="stat-item view-stat">
                         <i data-lucide="eye" class="stat-icon"></i>
                         <span class="stat-count" id="post-views">0</span>
                     </div>
-                    <div class="stat-item">
+                    <a class="stat-item comment-jump" href="#comment-input">
                         <i data-lucide="message-circle" class="stat-icon"></i>
+                        <span>댓글</span>
                         <span class="stat-count" id="post-comments">0</span>
-                    </div>
+                    </a>
                 </div>
 
                 <section class="post-comment">
                     <div class="comment-create">
-                        <input id="comment-input" placeholder="댓글을 입력하세요...">
+                        <label for="comment-input" class="visually-hidden">댓글</label>
+                        <input id="comment-input" placeholder="댓글을 입력하세요…">
                         <button type="button" id="comment-submit-btn">등록</button>
                     </div>
 
+                    <p id="comment-status" role="status"></p>
                     <ul class="comment-list" id="comment-list"></ul>
                 </section>
             </article>
@@ -105,7 +110,7 @@
                 <p></p>
             </div>
             <div class="comment-actions">
-                <button type="button" class="more-btn">⁝</button>
+                <button type="button" class="more-btn" aria-label="댓글 관리">⁝</button>
                 <ul class="more-menu">
                     <li><button type="button" class="report-btn">신고</button></li>
                 </ul>

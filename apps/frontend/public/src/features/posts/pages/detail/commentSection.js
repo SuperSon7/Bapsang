@@ -328,6 +328,7 @@ export function setupCommentForm(postId) {
             const commentElement = renderComment(newComment);
 
             document.getElementById('comment-list').prepend(commentElement);
+            document.getElementById('comment-status').textContent = '';
             //입력창 비우기
             commentInput.value = '';
             window.toast.success('댓글이 등록되었습니다.');

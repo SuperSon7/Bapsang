@@ -76,6 +76,7 @@ function updateLikeUI(isLiked, count) {
     const likeCountSpan = document.getElementById("post-likes");
 
     likeButton.classList.toggle('liked', isLiked);
+    likeButton.setAttribute('aria-pressed', String(Boolean(isLiked)));
 
     // 아이콘 업데이트
     if (likeIcon) {
@@ -116,21 +117,31 @@ async function initPage() {
         }
         if (!post) {
             console.log("API 호출 (Promise.all)");
-            [post, commentData] = await Promise.all([
-                getPost(postId),
-                getComments(postId)
-            ]);
+            post = await getPost(postId);
         }
 
         renderPost(post);
+        document.getElementById('post-container').hidden = false;
+        document.getElementById('post-status').hidden = true;
 
         setupLikeButton(post.postId, post.stats.isLiked, post.stats.likeCount);
+        setupCommentForm(postId);
+        document.getElementById('comment-list').addEventListener('click', handleCommentClick);
+        document.querySelector('.comment-jump').addEventListener('click', () => document.getElementById('comment-input').focus());
+        if (!commentData) {
+            try { commentData = await getComments(postId); }
+            catch (error) {
+                document.getElementById('comment-status').textContent = '댓글을 불러오지 못했어요. 페이지를 새로고침해 주세요.';
+                return;
+            }
+        }
 
         const commentListContainer = document.getElementById('comment-list');
 
         const fragment = new DocumentFragment();
 
         const commentArray = commentData.items;
+        document.getElementById('comment-status').textContent = commentArray.length ? '' : '첫 댓글을 남겨보세요.';
 
         commentArray.forEach(comment => {
             const commentElement = renderComment(comment);
@@ -140,12 +151,13 @@ async function initPage() {
         commentListContainer.appendChild(fragment);
         // 댓글 목록(ul)에 이벤트 리스너 1개 추가
         //괄호 빼고 함수 자체 넘기면 이벤트 발생시 이벤트 객체 넘겨서 함수 호출
-        commentListContainer.addEventListener('click', handleCommentClick);
 
-        setupCommentForm(postId);
+
     } catch (err) {
         console.error("페이지 로딩 실패:", err);
-        document.getElementById("comment-list").innerHTML = "<p>댓글 목록을 불러오는데 실패했습니다.</p>";
+        document.getElementById('post-status').textContent = err.response?.status === 404
+            ? '찾을 수 없는 레시피예요. 삭제되었거나 주소가 바뀌었을 수 있어요.'
+            : '레시피를 불러오지 못했어요. 페이지를 새로고침해 주세요.';
     }
 }
 
