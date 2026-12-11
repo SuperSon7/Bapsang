@@ -7,22 +7,21 @@
 <div id="layout-header">
     <header class="navbar">
         <div class="navbar-container">
-            <a href="javascript:history.back()" class="back-button" id="back-button">&lsaquo;</a>
             <a href="/" class="logo">
                 <i data-lucide="chef-hat" class="logo-icon"></i>
                 <span>밥상머리</span>
             </a>
-            <nav class="navbar-right" id="navbar-right-content">
+            <nav class="navbar-right" id="navbar-right-content" aria-label="주 메뉴">
                 <!-- Logged Out View -->
                 <div id="logged-out-view" style="display: none;">
-                    <a href="/login" class="nav-link">로그인</a>
-                    <a href="/signup" class="write-button">회원가입</a>
+                    <a href="/ruined" class="nav-link">밥상 뒤집기</a>
+                    <a href="/login" class="nav-link login-link">로그인</a>
                 </div>
 
                 <!-- Logged In View -->
                 <div id="logged-in-view" style="display: none;" class="navbar-right">
                     <a href="/ruined" class="nav-link-special" id="special-page-link">
-                        <span class="inner-text">🔥 밥상 뒤집기</span>
+                        <span class="inner-text">밥상 뒤집기</span>
                     </a>
                     <div class="search-bar" id="search-bar" style="display: none;">
                         <input type="text" placeholder="레시피 검색...">
@@ -30,10 +29,12 @@
                     </div>
                     <a href="/post" class="write-button" id="write-button">글쓰기</a>
                     <div class="header-user-menu" id="user-menu">
-                        <img src="/assets/images/user.png" alt="유저 이미지" id="user-menu-trigger" class="header-user-image">
+                        <button type="button" id="user-menu-trigger" class="user-menu-trigger" aria-label="내 메뉴" aria-expanded="false" aria-controls="user-dropdown">
+                            <img src="/assets/images/user.png" alt="" id="user-menu-image" class="header-user-image">
+                        </button>
                         <div class="dropdown-menu" id="user-dropdown">
-                            <a href="/user/me">개인정보</a>
-                            <a href="#" id="logout-button">로그아웃</a>
+                            <a href="/user/me">내 프로필</a>
+                            <button type="button" id="logout-button">로그아웃</button>
                         </div>
                     </div>
                 </div>

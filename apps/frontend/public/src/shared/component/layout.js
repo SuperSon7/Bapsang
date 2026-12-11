@@ -91,12 +91,11 @@ async function loadUserProfile() {
         }
 
         const profileImageUrl = window.authStore.getProfileImageUrl();
-        const userImageElem = document.getElementById('user-menu-trigger');
+        const userImageElem = document.getElementById('user-menu-image');
 
         if (userImageElem) {
             if (profileImageUrl) {
                 userImageElem.src = profileImageUrl;
-                userImageElem.alt = `${user.nickname || 'User'}'s profile`;
             } else {
                 userImageElem.src = '/assets/images/user.png';
             }
@@ -115,6 +114,23 @@ function setupEventListeners() {
     const userMenuTrigger = document.getElementById('user-menu-trigger');
     const userDropdown = document.getElementById('user-dropdown');
     const backButton = document.getElementById('back-button');
+    const loginLink = document.querySelector('.login-link');
+    if (loginLink) {
+        loginLink.href = `/login?redirect=${encodeURIComponent(location.pathname + location.search + location.hash)}`;
+    }
+    const setMenuOpen = (open) => {
+        userDropdown?.classList.toggle('show', open);
+        userMenuTrigger?.setAttribute('aria-expanded', String(open));
+    };
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && userDropdown?.classList.contains('show')) {
+            setMenuOpen(false);
+            userMenuTrigger.focus();
+        }
+    });
+    document.addEventListener('focusin', (event) => {
+        if (!event.target.closest('#user-menu')) setMenuOpen(false);
+    });
 
     // Hide back button on main page
     if (backButton && (window.location.pathname === '/' || window.location.pathname === '/index')) {
@@ -133,9 +149,9 @@ function setupEventListeners() {
         // Handle user dropdown toggle
         if (userMenuTrigger && userDropdown) {
             if (userMenuTrigger.contains(event.target)) {
-                userDropdown.classList.toggle('show');
+                setMenuOpen(!userDropdown.classList.contains('show'));
             } else if (!userDropdown.contains(event.target)) {
-                userDropdown.classList.remove('show');
+                setMenuOpen(false);
             }
         }
     });
