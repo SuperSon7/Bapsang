@@ -63,7 +63,7 @@ app.get('/password', (req, res) => {
 });
 
 app.get('/user/:userId', (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'src', 'features', 'user', 'pages', 'profile', 'user.html'));
+    res.sendFile(path.join(__dirname, 'public', 'src', 'features', 'user', 'pages', 'profile', 'public-profile.html'));
 });
 
 // Static middleware - must come after route definitions
