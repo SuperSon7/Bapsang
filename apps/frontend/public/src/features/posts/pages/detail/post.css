@@ -681,6 +681,8 @@
     margin-bottom: var(--space-8);
     overflow-wrap: anywhere;
 }
+#comment-more { padding: var(--space-3) var(--space-4); margin-top: var(--space-4); background: var(--background-light); color: var(--text-color); border: 1px solid var(--border-color); border-radius: var(--radius-sm); cursor: pointer; }
+.reply-list .reply-list { margin-left: var(--space-3); }
 #post-body, .post-title, .comment-content { overflow-wrap: anywhere; }
 .post :is(button, .comment-jump) { min-height: 44px; }
 .post :focus-visible { outline: 2px solid var(--text-color); outline-offset: 2px; }
