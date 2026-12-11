@@ -31,7 +31,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let animationFrameId = null;
 
     // Don't run animation on mobile where polaroids are hidden
-    if (window.innerWidth <= 768) {
+    if (window.innerWidth <= 768 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        document.querySelectorAll('.reveal').forEach(element => element.classList.add('visible'));
         return;
     }
 
@@ -52,7 +53,13 @@ document.addEventListener('DOMContentLoaded', () => {
         return { polaroid, initialX, initialY, initialRot, targetX, targetY, targetRot };
     });
 
+    const motionAllowed = () => window.innerWidth > 768 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     function animatePolaroids() {
+        if (!motionAllowed()) {
+            polaroids.forEach(element => element.style.removeProperty('transform'));
+            animationFrameId = null;
+            return;
+        }
         const scrollY = window.scrollY;
         // Animate over the first 60% of the viewport height
         const animationEndScroll = window.innerHeight * 0.6;
@@ -87,7 +94,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function fadeOnScroll() {
         const scrollY = window.scrollY;
         const fadeEndScroll = window.innerHeight * 0.5;
-        const progress = Math.min(scrollY / fadeEndScroll, 1);
+        const progress = motionAllowed() ? Math.min(scrollY / fadeEndScroll, 1) : 0;
         const opacity = 1 - progress;
         const isHidden = progress >= 1;
 
@@ -107,6 +114,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }, { passive: true });
 
 
+
+    window.addEventListener('resize', () => { fadeOnScroll(); onScroll(); });
+    window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => {
+        fadeOnScroll(); onScroll();
+        if (!motionAllowed()) document.querySelectorAll('.reveal').forEach(element => element.classList.add('visible'));
+    });
 
     // --- General Scroll Reveal Animation (for other sections) ---
     const revealElements = document.querySelectorAll('.reveal');
