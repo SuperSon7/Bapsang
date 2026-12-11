@@ -1,0 +1,9 @@
+.editor-error { color: var(--error-text); font-size: var(--font-size-sm); margin-top: var(--space-2); }
+.editor-status { margin-top: var(--space-4); }
+.auth-form .auth-button { min-height: 44px; background: var(--action-color); }
+.auth-form .auth-button.secondary { background: var(--background-muted); color: var(--text-color); }
+.auth-button:disabled { cursor: wait; }
+.image-uploader:focus-within { outline: 2px solid var(--text-color); outline-offset: 2px; }
+.auth-form [aria-invalid="true"] { border-color: var(--error-text); }
+#new-image-preview img { max-width: 100%; border-radius: var(--radius-sm); }
+#remove-new-image { min-height: 44px; padding: var(--space-2) var(--space-4); }

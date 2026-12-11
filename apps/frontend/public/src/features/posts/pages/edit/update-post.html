@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>게시글 수정</title>
+    <link rel="stylesheet" href="/src/features/posts/pages/editorState.css">
 
     <!-- Global & Layout CSS -->
     <link rel="stylesheet" href="/global.css">
@@ -45,16 +46,19 @@
                         <p class="image-label">현재 이미지</p>
                         <div class="current-image-container">
                             <img id="current-image" src="" alt="현재 이미지">
-                            <button type="button" id="remove-current-image" class="remove-image-btn">&times;</button>
+                            <p>사진은 새 사진으로 바꿀 수 있어요.</p>
                         </div>
                     </div>
                     <label for="image" class="image-upload-label">
                         <div class="image-preview-box" id="new-image-box">
-                             <img id="preview-image" src="" alt="새 이미지 미리보기" style="display:none;">
                              <span id="upload-prompt">새 이미지 추가</span>
                         </div>
                     </label>
                     <input type="file" id="image" name="image" accept="image/*" class="visually-hidden">
+                    <div id="new-image-preview" style="display: none;">
+                        <img id="preview-image" alt="새 이미지 미리보기">
+                        <button type="button" id="remove-new-image">새 사진 선택 취소</button>
+                    </div>
                 </div>
 
                 <div class="form-buttons">
