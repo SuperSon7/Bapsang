@@ -26,9 +26,18 @@ const fs = require('node:fs');
             await page.locator('#content').fill('');
             await submit.click();
             assert.equal(await page.locator('#title').getAttribute('aria-invalid'), 'true');
+            assert.equal(await page.evaluate(() => document.activeElement.id), 'title');
             assert.equal(writes, 0);
+            await page.locator('#content').fill('valid body');
+            for (const length of [101, 150]) {
+                await page.locator('#title').fill('a'.repeat(length));
+                await submit.click();
+                assert.equal(await page.locator('#title').getAttribute('aria-invalid'), 'true');
+                assert.equal(await page.evaluate(() => document.activeElement.id), 'title');
+                assert.equal(writes, 0);
+            }
             await page.screenshot({ path: `${output}/${mode}-invalid-${width}.png`, fullPage: true });
-            await page.locator('#title').fill('보존할 제목'); await page.locator('#content').fill('보존할 내용');
+            await page.locator('#title').fill('a'.repeat(100)); await page.locator('#content').fill('보존할 내용');
             await submit.click();
             assert.equal(await submit.isDisabled(), true);
             await page.waitForFunction(() => document.querySelector('.editor-status').textContent.includes('저장하지 못'));
