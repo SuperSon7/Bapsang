@@ -701,12 +701,12 @@
 }
 .post-stats .view-stat { display: none; }
 body { padding-bottom: calc(var(--space-20) + env(safe-area-inset-bottom)); }
-.post:has(.comment-create:focus-within) .post-stats { visibility: hidden; }
+.post:has(.post-comment:focus-within) .post-stats { visibility: hidden; }
 @media (min-width: 768px) {
     body { padding-bottom: 0; }
     .post-stats { position: static; justify-content: flex-start; padding: var(--space-5) var(--space-8); }
     .post-stats .view-stat { display: flex; }
-    .post:has(.comment-create:focus-within) .post-stats { visibility: visible; }
+    .post:has(.post-comment:focus-within) .post-stats { visibility: visible; }
 }
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
