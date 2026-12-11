@@ -54,6 +54,29 @@ test('refresh failure clears all tokens', async () => {
     expect([adapter.token, adapter.idToken, adapter.refreshToken]).toEqual([undefined, undefined, undefined]);
 });
 
+test('generic OIDC adapter reaches the configured account console without unsupported accountManagement', () => {
+    const { execFileSync } = require('node:child_process');
+    const script = `
+        import Keycloak from 'keycloak-js';
+        import fs from 'node:fs';
+        import assert from 'node:assert/strict';
+        globalThis.isSecureContext = true;
+        const config = { issuer: 'http://localhost:18080/realms/bapsang-local', origin: 'http://localhost:3000', clientId: 'bapsang-local-web' };
+        const adapter = new Keycloak({ oidcProvider: config.issuer, clientId: config.clientId });
+        assert.throws(() => adapter.createAccountUrl(), /generic OIDC/);
+        adapter.init = async () => true;
+        const source = fs.readFileSync('public/src/features/auth/keycloakSession.js', 'utf8');
+        const { createKeycloakSession } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+        let destination;
+        const browser = { location: { pathname: '/password', origin: config.origin, assign: url => { destination = new URL(url); } } };
+        await createKeycloakSession(adapter, config, browser).account();
+        assert.equal(destination.origin + destination.pathname, config.issuer + '/account');
+        assert.equal(destination.searchParams.get('referrer'), config.clientId);
+        assert.equal(destination.searchParams.get('referrer_uri'), config.origin + '/auth/callback');
+    `;
+    expect(() => execFileSync(process.execPath, ['--input-type=module', '-e', script], { stdio: 'pipe' })).not.toThrow();
+});
+
 test('logout POST sends ID hint and exact return URI, clears memory, rejects in-flight refresh', async () => {
     const { session, adapter, submitted, storage } = fixture();
     let finish;

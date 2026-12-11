@@ -35,6 +35,14 @@ export function createKeycloakSession(adapter, config, browser = window) {
         getAccessToken: () => stopped ? null : adapter.token,
         isLoggingOut: () => loggingOut,
         clear,
+        async account() {
+            await ready;
+            // Generic OIDC adapters cannot construct Keycloak account URLs.
+            const account = new URL(`${config.issuer.replace(/\/$/, '')}/account`);
+            account.searchParams.set('referrer', config.clientId);
+            account.searchParams.set('referrer_uri', callback);
+            browser.location.assign(account.href);
+        },
         async login(path) {
             await ready;
             browser.sessionStorage.setItem('bapsang-return-to', safePath(path));

@@ -1,5 +1,6 @@
 import {createComment, deleteComment, updateComment} from "/src/features/comments/api/commentsApi.js";
 import {getComments} from "/src/features/comments/api/commentsApi.js";
+import { requireLogin, restoreCommentDraft } from '/src/features/auth/protectedAction.js';
 
 /**
  * 템플릿을 이용해서 댓글을 랜더링하는 합수
@@ -315,7 +316,9 @@ export function setupCommentForm(postId) {
         return;
     }
 
+    restoreCommentDraft(postId, commentInput);
     commentSubmitBtn.addEventListener('click', async e => {
+        if (!await requireLogin('댓글 작성', { postId, input: commentInput })) return;
         const content =commentInput.value;
         if(!content.trim()) {
             window.toast.warning('댓글 내용을 입력하세요');

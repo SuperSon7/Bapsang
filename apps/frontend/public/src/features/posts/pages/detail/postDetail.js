@@ -3,6 +3,7 @@ import { getPost, getPosts} from "/src/features/posts/api/postApi.js";
 import { createComment, getComments } from "/src/features/comments/api/commentsApi.js";
 import { handleCommentClick, renderComment, setupCommentForm } from "/src/features/posts/pages/detail/commentSection.js";
 import { like } from "/src/features/posts/api/interactionApi.js";
+import { requireLogin } from '/src/features/auth/protectedAction.js';
 document.addEventListener("DOMContentLoaded", function (){
 
     const currentLoggedInUserID="postAuthorID";
@@ -33,6 +34,7 @@ function setupLikeButton(postId, isLiked, likeCount) {
 
     //클릭 이벤트
     likeButton.addEventListener("click", async () => {
+        if (!await requireLogin('좋아요')) return;
         if (isProcessingLike) return; //서버 응답대기중이면 무시
         isProcessingLike = true;
 
@@ -100,6 +102,7 @@ const postId = parts.pop()
 //메인로직
 //게시글을 상세 조회하는 메서드
 async function initPage() {
+    await window.authStore?.ready;
     try {
         let post;
         let commentData;
