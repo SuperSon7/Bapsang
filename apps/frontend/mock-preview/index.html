@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>밥상 · 합성 데이터 프리뷰</title>
+  <link rel="stylesheet" href="../public/global.css">
+  <link rel="stylesheet" href="preview.css">
+  <script defer src="dataset.js"></script>
+  <script defer src="preview.js"></script>
+</head>
+<body>
+  <main>
+    <header><p>밥상 · 로컬 목업</p><h1>우리 집 식탁</h1></header>
+    <div class="columns">
+      <section aria-labelledby="feed-title">
+        <h2 id="feed-title" tabindex="-1">밥상 목록</h2>
+        <div class="filters">
+          <label>작성자 <select id="author"><option value="">모두</option></select></label>
+          <label>작성한 달 <select id="month"><option value="">모든 달</option></select></label>
+        </div>
+        <ul id="posts"></ul>
+        <p id="no-posts" hidden>이 달에 올린 밥상이 없습니다.</p>
+        <button id="more-posts" type="button" hidden>글 더 보기</button>
+      </section>
+      <article id="detail" aria-labelledby="title" hidden>
+        <h2 id="title" tabindex="-1"></h2><p id="byline"></p>
+        <p id="content"></p><img id="photo" alt="" hidden><p id="no-photo" hidden>사진 없는 글</p>
+        <h3 id="comment-heading">댓글</h3><ul id="comments" aria-labelledby="comment-heading"></ul>
+        <p id="no-comments" hidden>아직 댓글이 없습니다.</p>
+        <button id="more-comments" type="button" hidden>댓글 더 보기</button>
+        <a href="#feed-title">목록으로</a>
+      </article>
+    </div>
+  </main>
+</body>
+</html>

@@ -51,7 +51,7 @@ test('DTO data, local photos, empty states and calendar boundaries match the pre
   expect(detail('post-022').author).toEqual({ nickname: fixture.authors.A.nickname, authorProfileUrl: null });
   expect(listComments('post-022').items[0].author).toEqual({ nickname: fixture.authors.B.nickname, authorProfileImageUrl: null });
   for (const { postImageUrl } of fixture.posts.filter(row => row.postImageUrl)) {
-    expect(fs.statSync(path.resolve(__dirname, postImageUrl)).isFile()).toBe(true);
+    expect(fs.statSync(path.resolve(__dirname, '../public', postImageUrl.slice(1))).isFile()).toBe(true);
   }
   expect(detail('post-021').contentDetail.postImageUrl).toBeNull();
   expect(listComments('post-021')).toEqual({ items: [], nextCursor: null, hasMore: false });
@@ -63,5 +63,8 @@ test('a fresh load and identical cursor produce byte-identical JSON', () => {
   const render = mock => JSON.stringify([mock.fixture, mock.listPosts(mock.listPosts().nextCursor),
     mock.detail('post-022'), mock.listComments('post-022'), mock.listComments('post-022', mock.listComments('post-022').nextCursor)]);
   const snapshot = render(require('./dataset'));
+  listPosts().items.reverse();
+  expect(Object.isFrozen(fixture.posts[0])).toBe(true);
+  expect(render(require('./dataset'))).toBe(snapshot);
   jest.isolateModules(() => expect(render(require('./dataset'))).toBe(snapshot));
 });

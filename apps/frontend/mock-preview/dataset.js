@@ -4,7 +4,7 @@ const BapsangMock = (() => {
     A: { nickname: '떡국집막내' },
     B: { nickname: '누룽지언니' }
   };
-  const photo = name => '../public/assets/landing/' + name + '.jpg';
+  const photo = name => '/assets/landing/' + name + '.jpg';
   // The numbers are assigned recipe IDs, independent of row position.
   const recipes = [
     [1, 'A', '월말의 김치볶음밥', '남은 김치를 잘게 썰어 팬 바닥에 밥을 눌렸어요.', 'kimchi_rice'],
@@ -32,9 +32,14 @@ const BapsangMock = (() => {
   ];
   const key = (prefix, number) => prefix + '-' + String(number).padStart(3, '0');
   const two = number => String(number).padStart(2, '0');
+  function postTime(n) {
+    if (n === 1) return '2026-11-30T23:59:59.999999';
+    if (n <= 3) return '2026-12-01T00:00:00.000000';
+    return '2026-12-01T08:' + two(n) + ':00.000000';
+  }
   const posts = recipes.map(([n, authorId, title, content, image]) => ({
     postId: key('post', n), authorId, title, content, postImageUrl: image ? photo(image) : null,
-    createdAt: n === 1 ? '2026-11-30T23:59:59.999999' : n <= 3 ? '2026-12-01T00:00:00.000000' : '2026-12-01T08:' + two(n) + ':00.000000'
+    createdAt: postTime(n)
   }));
   const roots = [
     [1, '저는 마지막에 김을 얹어요.'], [2, '들깻가루는 거피한 걸 쓰셨나요?'],
@@ -104,6 +109,13 @@ const BapsangMock = (() => {
     return { ...slice, items: slice.items.map(row => thread(row)) };
   }
 
-  return { fixture: { authors, posts, comments }, listPosts, detail, listComments };
+  // A consuming mockup may sort a DTO slice. Keep the shared source read-only.
+  function freezeSource(value) {
+    for (const child of Object.values(value)) {
+      if (child && typeof child === 'object') freezeSource(child);
+    }
+    return Object.freeze(value);
+  }
+  return { fixture: freezeSource({ authors, posts, comments }), listPosts, detail, listComments };
 })();
 if (typeof module !== 'undefined') module.exports = BapsangMock;

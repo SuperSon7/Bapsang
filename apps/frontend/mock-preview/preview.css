@@ -1,0 +1,21 @@
+main { width: min(100%, 72rem); margin: 0 auto; padding: clamp(1rem, 3vw, 2.5rem); }
+header { padding-bottom: 1.25rem; border-bottom: 2px solid var(--text-color); }
+h1, h2, h3 { color: var(--text-color); }
+.columns { display: grid; grid-template-columns: minmax(16rem, 2fr) minmax(0, 3fr); gap: 2rem; margin-top: 1.5rem; }
+.filters { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1rem 0; }
+.filters label { margin: 0; }
+select, button { font: inherit; color: var(--text-color); background: var(--background-light); border: 1px solid var(--border-color); border-radius: .35rem; padding: .3rem .55rem; }
+button, select { cursor: pointer; min-height: 44px; }
+button:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--text-color); outline-offset: 2px; }
+ul { list-style: none; }
+#posts li + li { margin-top: .4rem; }
+#posts button { display: block; text-align: left; width: 100%; padding: .6rem .75rem; }
+#posts button[aria-current] { background: var(--secondary-color); border-left: 4px solid var(--primary-color); }
+small { display: block; color: var(--body-text-color); }
+article { align-self: start; padding: 1.25rem; background: var(--background-light); border: 1px solid var(--border-color); border-radius: .5rem; }
+article p, article h3, article a, #more-posts { margin-top: .75rem; }
+article img { width: 100%; max-height: 18rem; object-fit: contain; margin-top: 1rem; background: var(--background-pale); }
+article a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text-color); }
+#comments li { padding: .65rem 0; border-top: 1px solid var(--border-color); }
+#comments ul { margin: .5rem 0 0 1rem; padding-left: .65rem; border-left: 2px solid var(--border-color); }
+@media (max-width: 45rem) { .columns { grid-template-columns: 1fr; gap: 1rem; } }
