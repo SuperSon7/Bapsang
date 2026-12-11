@@ -454,3 +454,10 @@
         transform: rotate(calc(var(--rotation, 0) * 1deg)) translateX(5px);
     }
 }
+
+@media (prefers-reduced-motion: reduce) {
+    .ruined-page *, .ruined-page *::before, .ruined-page *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+}
