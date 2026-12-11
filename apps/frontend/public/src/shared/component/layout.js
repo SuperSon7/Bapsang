@@ -1,5 +1,6 @@
 import { logout } from "/src/features/auth/api/authApi.js";
 import { getUser } from "/src/features/user/api/userApi.js";
+import { requireLogin } from '/src/features/auth/protectedAction.js';
 import { localAuthEnabled, authReady, authSession } from '/src/features/auth/authSession.js';
 
     // Initialize all functionality
@@ -118,6 +119,12 @@ async function loadUserProfile() {
 }
 
 function setupEventListeners() {
+    document.addEventListener('click', async event => {
+        const writeLink = event.target.closest('a[href="/post"]');
+        if (!writeLink) return;
+        event.preventDefault();
+        if (await requireLogin('글쓰기', { returnPath: '/post' })) location.href = '/post';
+    });
     const userMenuTrigger = document.getElementById('user-menu-trigger');
     const userDropdown = document.getElementById('user-dropdown');
     const backButton = document.getElementById('back-button');

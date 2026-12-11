@@ -54,6 +54,14 @@ test('refresh failure clears all tokens', async () => {
     expect([adapter.token, adapter.idToken, adapter.refreshToken]).toEqual([undefined, undefined, undefined]);
 });
 
+test('account management delegates to the existing adapter without persisting tokens', async () => {
+    const { session, adapter, storage } = fixture();
+    adapter.accountManagement = jest.fn().mockResolvedValue();
+    await session.account();
+    expect(adapter.accountManagement).toHaveBeenCalledTimes(1);
+    expect(storage.size).toBe(0);
+});
+
 test('logout POST sends ID hint and exact return URI, clears memory, rejects in-flight refresh', async () => {
     const { session, adapter, submitted, storage } = fixture();
     let finish;

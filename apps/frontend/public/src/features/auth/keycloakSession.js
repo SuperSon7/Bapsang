@@ -35,6 +35,10 @@ export function createKeycloakSession(adapter, config, browser = window) {
         getAccessToken: () => stopped ? null : adapter.token,
         isLoggingOut: () => loggingOut,
         clear,
+        async account() {
+            await ready;
+            return adapter.accountManagement();
+        },
         async login(path) {
             await ready;
             browser.sessionStorage.setItem('bapsang-return-to', safePath(path));
