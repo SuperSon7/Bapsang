@@ -4,6 +4,8 @@ const assert = require('node:assert/strict');
     const browser = await chromium.launch({ channel: 'msedge', headless: true });
     try {
         const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+        // Exercise the manual fallback without racing automatic intersection requests.
+        await page.addInitScript(() => { window.IntersectionObserver = class { observe() {} disconnect() {} }; });
         const errors = []; page.on('pageerror', e => errors.push(e.message));
         const raw = '2026-12-01T12:00:00.123456';
         const item = { postId: '1', title: '커서 검증', createdAt: raw, author: { nickname: '테스트' }, stats: { likeCount: 0, commentCount: 0, viewCount: 0 }, contentDetail: { content: '검증용 본문' } };
