@@ -41,8 +41,6 @@ const fs = require('node:fs');
                     return state === 'empty' ? status.includes('첫 댓글') : status.includes('다시 시도');
                 }, commentState);
                 await page.locator('#comment-input').fill('new comment');
-                // Restore the reaction bar before Playwright calculates the click position.
-                await page.locator('#comment-submit-btn').focus();
                 await page.locator('#comment-submit-btn').click();
                 await page.locator('[data-comment-id="new"]').waitFor();
                 assert.equal(await page.locator('#comment-status').textContent(), '');
