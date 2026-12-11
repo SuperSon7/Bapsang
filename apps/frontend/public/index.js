@@ -12,6 +12,7 @@ let isLoading = false;
 let hasMore = true;
 let loadFailed = false;
 let modalOpener;
+const seenPostIds = new Set();
 let currentCursor = {
     id: undefined,
     createdAt: undefined
@@ -27,6 +28,8 @@ const modalClose = modal.querySelector('.modal-close');
 const modalBackdrop = modal.querySelector('.modal-backdrop');
 const feedStatus = document.getElementById('feed-status');
 const retryButton = document.getElementById('feed-retry');
+const moreButton = document.getElementById('feed-more');
+moreButton.addEventListener('click', loadNextPage);
 const emptyAction = document.getElementById('empty-action');
 retryButton.addEventListener('click', () => { loadFailed = false; loadNextPage(); });
 
@@ -205,16 +208,23 @@ async function loadNextPage() {
     isLoading = true;
     showLoading();
     retryButton.hidden = true;
+    moreButton.hidden = true;
     feedStatus.textContent = '레시피를 불러오는 중이에요…';
     postGridContainer.setAttribute('aria-busy', 'true');
 
     try {
         const response = await getPosts(currentCursor.id, currentCursor.createdAt, PAGE_SIZE);
         const newPosts = response.items;
+        if (response.hasMore && (!response.nextCursor?.id || !response.nextCursor?.createdAt
+            || (response.nextCursor.id === currentCursor.id && response.nextCursor.createdAt === currentCursor.createdAt))) {
+            throw new Error('Invalid or repeated feed cursor');
+        }
 
         newPosts.forEach(post => {
+            if (seenPostIds.has(post.postId)) return;
             const postElement = createPostElement(post);
             postGridContainer.appendChild(postElement);
+            seenPostIds.add(post.postId);
         });
 
         // Lucide 아이콘 렌더링
@@ -239,6 +249,7 @@ async function loadNextPage() {
     } finally {
         isLoading = false;
         hideLoading();
+        moreButton.hidden = !hasMore || loadFailed;
         postGridContainer.setAttribute('aria-busy', 'false');
     }
 }
