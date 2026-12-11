@@ -15,14 +15,16 @@ export function renderComment(comment) {
 
     const commentLi = clone.querySelector('li');
     commentLi.dataset.commentId = comment.commentId;
-    commentLi.dataset.authorNickname = comment.author.nickname;
+    const deleted = comment.status === 'DELETED' || !comment.author;
+    const nickname = deleted ? '삭제된 댓글' : comment.author.nickname;
+    commentLi.dataset.authorNickname = deleted ? '' : nickname;
     commentLi.dataset.commentContent = comment.content;
-    clone.getElementById("author-nickname").textContent = comment.author.nickname;
-    clone.getElementById("comment-content").textContent = comment.content;
+    clone.getElementById("author-nickname").textContent = nickname;
+    clone.getElementById("comment-content").textContent = deleted ? '삭제된 댓글입니다.' : comment.content;
 
     // 댓글 작성자 프로필 이미지 설정
     const commentAuthorImg = clone.querySelector('.comment-author img');
-    if (commentAuthorImg && comment.author.authorProfileImageUrl) {
+    if (commentAuthorImg && comment.author?.authorProfileImageUrl) {
         commentAuthorImg.src = comment.author.authorProfileImageUrl;
     }
 
@@ -34,7 +36,7 @@ export function renderComment(comment) {
     //댓글 작성자 권한 확인(수정/삭제)
     const actionMenu = clone.querySelector('.more-menu');
 
-    if(currentUserNickname && comment.author.nickname === currentUserNickname) {
+    if (!deleted && currentUserNickname && comment.author.nickname === currentUserNickname) {
 
         const editLi = document.createElement("li");
         editLi.innerHTML = `<button type="button" class="edit-btn">수정</button>`;
@@ -44,7 +46,8 @@ export function renderComment(comment) {
 
         actionMenu.prepend(editLi, deleteLi);
     }
-    //TODO 대댓글 처리하기 쓰래드로 처리
+    if (deleted) clone.querySelector('.comment-actions').hidden = true;
+    for (const reply of comment.replies || []) clone.querySelector('.reply-list').appendChild(renderComment(reply));
     return commentLi;
 }
 
@@ -127,8 +130,15 @@ async function checkCommentDelete(postId, commentId, commentLi) {
     if (confirmed) {
         try {
             await deleteComment(postId, commentId);
-            // 성공시 DOM에서 제거
-            commentLi.remove();
+            if (commentLi.querySelector(':scope > .reply-list')?.children.length) {
+                commentLi.dataset.authorNickname = '';
+                commentLi.dataset.commentContent = '';
+                commentLi.querySelector(':scope > .comment-header .author-id').textContent = '삭제된 댓글';
+                commentLi.querySelector(':scope > .comment-content').textContent = '삭제된 댓글입니다.';
+                commentLi.querySelector(':scope > .comment-actions').hidden = true;
+            } else {
+                commentLi.remove();
+            }
             window.toast.success('댓글이 삭제되었습니다.');
         } catch (error) {
             console.error('댓글 삭제 실패:', error);
@@ -240,72 +250,6 @@ function cancelCommentEdit(commentLi, originalContent) {
     commentContentDiv.textContent = originalContent;
 }
 
-let currentCursor = null;
-let isloading = false;
-let hasMore = true;
-let observer;
-
-/**
- * 댓글 목록의 무한스크롤을 담당하는 함수, 다음 커서에 대한 댓글들을 불러옴
- * */
-async function loadNextPage() {
-    // 이미 로딩중이거나, 더이상 데이터 없다면 중단
-    if (isloading||!hasMore) return;
-
-    isloading = true;
-
-    // 로딩 인디케이터 표시
-    const trigger = document.getElementById('infinite-scroll-trigger');
-    if (trigger) {
-        trigger.classList.add('loading');
-    }
-
-    try {
-        const { comments: newComments } = await getComments(currentCursor);
-        if (newComments === 0) {
-            hasMore = false;
-        } else {
-            //TODO 댓글 렌더하는 로직
-        }
-    } catch (error) {
-        console.error("다음 페이지 로딩 실패: ", error);
-    } finally {
-        isloading = false;
-        // 로딩 인디케이터 제거
-        if (trigger) {
-            trigger.classList.remove('loading');
-        }
-    }
-}
-
-/**
- * 무한페이징을 위한 옵저버 함수, 앵커 10이상부터 콜백
- * */
-function createObserver() {
-    const trigger = document.getElementById('infinite-scroll-trigger');
-
-    const option = {
-        root: null, // null이면 뷰포트 전체
-        threshold: 0.1 // 앵커가 10%만 보여도 콜백 실행
-    };
-
-    const callback = (entries, observer) => {
-        entries.forEach(entry => {
-            // 앵커(entry.target)이 화면에 보인다면
-            if (entry.isIntersecting) {
-                loadNextPage();
-            }
-        });
-    };
-
-    const observer = new IntersectionObserver(callback, option);
-    observer.observe(trigger);
-}
-
-/**
- * 댓글 등록 폼(입력창, 등록 버튼)에 이벤트 리스너를 설정하는 함수
- * @param postId : 댓글이 달릴 게시글의 아이디
- * */
 export function setupCommentForm(postId) {
     const commentInput = document.getElementById('comment-input');
     const commentSubmitBtn = document.getElementById('comment-submit-btn');
