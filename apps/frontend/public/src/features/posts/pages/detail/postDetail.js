@@ -126,6 +126,7 @@ async function initPage() {
 
         setupLikeButton(post.postId, post.stats.isLiked, post.stats.likeCount);
         setupCommentForm(postId);
+        document.getElementById('comment-list').addEventListener('click', handleCommentClick);
         document.querySelector('.comment-jump').addEventListener('click', () => document.getElementById('comment-input').focus());
         if (!commentData) {
             try { commentData = await getComments(postId); }
@@ -150,7 +151,7 @@ async function initPage() {
         commentListContainer.appendChild(fragment);
         // 댓글 목록(ul)에 이벤트 리스너 1개 추가
         //괄호 빼고 함수 자체 넘기면 이벤트 발생시 이벤트 객체 넘겨서 함수 호출
-        commentListContainer.addEventListener('click', handleCommentClick);
+
 
     } catch (err) {
         console.error("페이지 로딩 실패:", err);
