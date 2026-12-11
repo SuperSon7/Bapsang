@@ -18,6 +18,7 @@ const fs = require('node:fs');
             await page.goto(`${base}/post/1?source=feed`);
             await page.locator('#post-title').filter({ hasText: '검증용' }).waitFor();
             await page.locator('#comment-input').fill('돌아와서 이어 쓸 댓글');
+            await page.locator('#post-title').click();
             await page.locator('#like-button').click();
             await page.locator('.login-prompt').waitFor();
             assert.equal(await page.locator('#post-likes').textContent(), '2');
