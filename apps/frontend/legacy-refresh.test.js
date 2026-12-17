@@ -54,9 +54,12 @@ async function startBatch() {
     const paths = ids.map(id => '/posts/' + id);
     expect(sends).toHaveLength(paths.length);
     expect(sends).toEqual(expect.arrayContaining(paths.map(url => ({ url, bearer: 'Bearer fixture-old' }))));
-    expect(adapter.mock.calls.filter(([config]) => config.url === refreshPath)).toHaveLength(1);
+    const refreshCalls = adapter.mock.calls.filter(([config]) => config.url === refreshPath);
+    expect(refreshCalls).toHaveLength(1);
     expect(settled).not.toHaveBeenCalled();
-    return { adapter, localStorage, location, paths, sends, outcomes, succeedRefresh, failRefresh };
+    expect(localStorage.getItem('accessToken')).toBe('fixture-old');
+    expect(location.href).toBe('/index');
+    return { adapter, localStorage, location, paths, sends, outcomes, succeedRefresh, failRefresh, refreshConfig: refreshCalls[0][0] };
 }
 
 test('three expired reads share one refresh and each receives its own retried response', async () => {
@@ -71,4 +74,24 @@ test('three expired reads share one refresh and each receives its own retried re
         expect(batch.sends.filter(send => send.url === url).map(send => send.bearer))
             .toEqual(['Bearer fixture-old', 'Bearer fixture-renewed']);
     }
+});
+
+test.each([
+    ['HTTP 401', 401],
+    ['HTTP 403', 403],
+    ['network failure', undefined],
+])('refresh %s rejects the leader and both waiters, clears local access and goes to login', async (_label, status) => {
+    const batch = await startBatch();
+    const error = axiosError(status, { message: 'refresh unavailable' }, batch.refreshConfig);
+    batch.failRefresh(error);
+
+    const results = await batch.outcomes;
+    expect(results).toHaveLength(3);
+    for (const result of results) {
+        expect(result.status).toBe('rejected');
+        expect(result.reason).toBe(error);
+    }
+    expect(batch.adapter).toHaveBeenCalledTimes(4);
+    expect(batch.localStorage.getItem('accessToken')).toBeNull();
+    expect(batch.location.href).toBe('/login');
 });
