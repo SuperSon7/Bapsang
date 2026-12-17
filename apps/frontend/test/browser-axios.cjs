@@ -1,7 +1,7 @@
 const axios = require('../public/assets/lib/axios.min.js');
 const browserModules = require('./browser-modules.cjs');
 
-function setup({ pathname = '/index', search = '', document, authStore, initialToken } = {}) {
+function setup({ pathname = '/index', search = '', document, authStore, fetch, initialToken } = {}) {
     const adapter = jest.fn(() => { throw new Error('Unexpected Axios request'); });
     const values = new Map();
     if (initialToken) values.set('accessToken', initialToken);
@@ -13,7 +13,7 @@ function setup({ pathname = '/index', search = '', document, authStore, initialT
     const location = { origin: 'https://bapsang.test', pathname, search, href: pathname + search };
     const toast = { error: jest.fn(), success: jest.fn() };
     const load = browserModules({
-        URL, URLSearchParams, axios: axios.create({ adapter }), localStorage, document, window: { location, toast, authStore },
+        URL, URLSearchParams, fetch, axios: axios.create({ adapter }), localStorage, document, window: { location, toast, authStore },
         console: { log: jest.fn(), warn: jest.fn(), error: jest.fn() },
     });
     return { load, adapter, localStorage, location, toast };
