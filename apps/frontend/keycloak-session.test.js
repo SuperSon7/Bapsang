@@ -1,7 +1,8 @@
-const fs = require('fs');
-const vm = require('vm');
-const source = fs.readFileSync('public/src/features/auth/keycloakSession.js', 'utf8').replace('export function', 'function');
-const createSession = vm.runInNewContext(`${source}\ncreateKeycloakSession`, { URL });
+const browserModules = require('./test/browser-modules.cjs');
+let createSession;
+beforeAll(async () => {
+    ({ createKeycloakSession: createSession } = await browserModules({ URL })('/src/features/auth/keycloakSession.js'));
+});
 
 function fixture(pathname = '/user/me') {
     const storage = new Map();
@@ -58,15 +59,14 @@ test('generic OIDC adapter reaches the configured account console without unsupp
     const { execFileSync } = require('node:child_process');
     const script = `
         import Keycloak from 'keycloak-js';
-        import fs from 'node:fs';
+        import browserModules from './test/browser-modules.cjs';
         import assert from 'node:assert/strict';
         globalThis.isSecureContext = true;
         const config = { issuer: 'http://localhost:18080/realms/bapsang-local', origin: 'http://localhost:3000', clientId: 'bapsang-local-web' };
         const adapter = new Keycloak({ oidcProvider: config.issuer, clientId: config.clientId });
         assert.throws(() => adapter.createAccountUrl(), /generic OIDC/);
         adapter.init = async () => true;
-        const source = fs.readFileSync('public/src/features/auth/keycloakSession.js', 'utf8');
-        const { createKeycloakSession } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+        const { createKeycloakSession } = await browserModules({ URL })('/src/features/auth/keycloakSession.js');
         let destination;
         const browser = { location: { pathname: '/password', origin: config.origin, assign: url => { destination = new URL(url); } } };
         await createKeycloakSession(adapter, config, browser).account();
@@ -74,7 +74,7 @@ test('generic OIDC adapter reaches the configured account console without unsupp
         assert.equal(destination.searchParams.get('referrer'), config.clientId);
         assert.equal(destination.searchParams.get('referrer_uri'), config.origin + '/auth/callback');
     `;
-    expect(() => execFileSync(process.execPath, ['--input-type=module', '-e', script], { stdio: 'pipe' })).not.toThrow();
+    expect(() => execFileSync(process.execPath, ['--experimental-vm-modules', '--input-type=module', '-e', script], { stdio: 'pipe' })).not.toThrow();
 });
 
 test('logout POST sends ID hint and exact return URI, clears memory, rejects in-flight refresh', async () => {
