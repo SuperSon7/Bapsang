@@ -1,5 +1,6 @@
 import { localAuthEnabled } from '/src/features/auth/authSession.js';
 import { setupKeycloakInterceptors } from './keycloakInterceptors.js';
+import { redirectToLogin } from '../../features/auth/returnPath.js';
 
 let isRefreshing = false; // 토큰 갱신 중 여부 확인용
 let failedQueue = []; // 갱신을 기다리는 요청 대기열
@@ -107,7 +108,7 @@ export const setupInterceptors = (apiClient, options) => {
                     localStorage.removeItem("accessToken");
 
                     // 로그인 페이지 경로 확인 필요 (/login 또는 /login/login.html)
-                    window.location.href = "/login";
+                    redirectToLogin(window.location);
                     return Promise.reject(refreshError);
                 } finally {
                     isRefreshing = false;
@@ -123,9 +124,7 @@ export const setupInterceptors = (apiClient, options) => {
                 failedQueue = [];
                 localStorage.removeItem("accessToken");
 
-                if (!window.location.pathname.includes('/login')) {
-                    window.location.href = "/login";
-                }
+                redirectToLogin(window.location);
 
                 return Promise.reject(error);
             }
