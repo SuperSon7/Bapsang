@@ -1,7 +1,7 @@
 import { localAuthEnabled } from './authConfig.js';
 
 /**
- * @typedef {{nickname: string, email?: string, presignedProfileImageUrl?: string|null, id?: string|number}} StoredProfile A legacy fallback can contain just nickname; /users/me supplies no id.
+ * @typedef {{nickname?: string, email?: string, presignedProfileImageUrl?: string|null, id?: string|number}} StoredProfile A legacy fallback can contain just nickname; /users/me supplies no id.
  */
 let memoryUser = null;
 

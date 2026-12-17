@@ -28,7 +28,7 @@ export const authStore = {
 
     /**
      * 사용자 닉네임만 조회하는 편의 함수
-     * @returns {string|null} 사용자 닉네임 또는 null
+     * @returns {string|null|undefined} 사용자 닉네임 또는 null
      */
     getNickname: function() {
         const user = this.getUser();
