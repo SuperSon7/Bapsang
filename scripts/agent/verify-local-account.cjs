@@ -26,7 +26,7 @@ const base = process.env.UI_BASE || 'http://localhost:3394';
         await returnLink.waitFor();
         await returnLink.click();
         await account.waitForURL(`${base}/index`);
-        await account.waitForFunction(() => window.authStore?.isAuthenticated());
+        await account.waitForFunction(async () => (await import('/src/features/auth/authStore.js')).authStore.isAuthenticated());
         await account.close();
 
         const draft = await browser.newPage();

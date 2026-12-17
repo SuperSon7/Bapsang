@@ -34,7 +34,7 @@ async function checkLogout(browser, width, route, native) {
             await page.locator('.confirm-modal').waitFor({ state: 'detached' });
         }
         assert.equal(new URL(page.url()).pathname, route);
-        assert.equal(await page.evaluate(() => window.authStore.isAuthenticated()), true);
+        assert.equal(await page.evaluate(async () => (await import('/src/features/auth/authStore.js')).authStore.isAuthenticated()), true);
         assert.deepEqual(errors, []);
     } finally { await page.close(); }
 }

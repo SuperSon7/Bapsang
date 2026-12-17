@@ -103,7 +103,7 @@ async function captureStates(browser, base, dir) {
                     await page.locator('#post-modal[open]').waitFor();
                     await capture('preview');
                     await page.keyboard.press('Escape');
-                    await page.evaluate(() => window.authStore.clearAuth());
+                    await page.evaluate(() => { localStorage.removeItem('currentUser'); localStorage.removeItem('accessToken'); });
                     await page.locator('.create-post-btn').click();
                     await page.locator('.login-prompt[open]').waitFor();
                     await capture('prompt');
