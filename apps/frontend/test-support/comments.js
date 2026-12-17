@@ -14,6 +14,7 @@ function comments(getComments = jest.fn()) {
     });
     // Exercise the existing browser modules without running unrelated page initialization.
     const source = name => read(name).replace(/^import .*$/gm, '').replace(/^export /gm, '');
+    vm.runInContext(source('../../../../shared/utils/cursorPaging.js'), context);
     vm.runInContext(source('commentSection.js'), context);
     vm.runInContext(source('postDetail.js').replace(/^initPage\(\);\s*$/m, ''), context);
     return {
