@@ -11,7 +11,7 @@
   "description": "커뮤니티 서비스 프론트엔드",
   "main": "index.js",
   "scripts": {
-    "test": "jest"
+    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js"
   },
   "repository": {
     "type": "git",
@@ -25,6 +25,7 @@
   },
   "homepage": "https://github.com/100-hours-a-week/3-vani-kim-community-fe#readme",
   "devDependencies": {
-    "http-proxy-middleware": "^3.0.11"
+    "http-proxy-middleware": "^3.0.11",
+    "linkedom": "0.18.12"
   }
 }
