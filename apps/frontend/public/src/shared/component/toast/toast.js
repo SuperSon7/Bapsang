@@ -239,7 +239,4 @@ class ToastManager {
 
 export const toast = new ToastManager();
 
-// 전역으로 export
-window.toast = toast;
-
 export default toast;

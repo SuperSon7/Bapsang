@@ -5,8 +5,10 @@ let document, toast;
 beforeEach(async () => {
     jest.useFakeTimers();
     ({ document } = parseHTML('<html><body></body></html>'));
-    const load = browserModules({ document, window: {}, setTimeout, clearTimeout });
+    const window = {};
+    const load = browserModules({ document, window, setTimeout, clearTimeout });
     ({ toast } = await load('/src/shared/component/toast/toast.js'));
+    expect(window).not.toHaveProperty('toast');
 });
 afterEach(() => jest.useRealTimers());
 
