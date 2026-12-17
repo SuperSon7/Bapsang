@@ -61,7 +61,6 @@ const assert = require('node:assert/strict');
         await page.route('**/api/v1/posts/1/comments/*', route => route.fulfill({ status: 204 }));
         await page.evaluate(async () => {
             window.authStore.setUser({ nickname: 'owner' });
-            window.toast.confirm = async () => true;
             const { renderComment } = await import('/src/features/comments/commentRenderer.js');
             const row = id => ({ commentId: id, content: id, author: { nickname: 'owner' }, createdAt: '2026-12-01', replies: [] });
             const root = { ...row('root'), replies: [{ ...row('middle'), replies: [row('leaf')] }] };
@@ -73,6 +72,7 @@ const assert = require('node:assert/strict');
             const row = page.locator(`[data-comment-id="${id}"]`);
             await row.locator(':scope > .comment-actions .more-btn').click();
             await row.locator(':scope > .comment-actions .delete-btn').click();
+            await page.locator('.confirm-btn-confirm').click();
             await page.waitForFunction(id => document.querySelector(`[data-comment-id="${id}"] > .comment-actions`).hidden, id);
             assert.equal(await page.locator('[data-comment-id="leaf"]').count(), 1);
             assert.equal(await page.locator('[data-comment-id="leaf"] > .comment-actions').isVisible(), true);

@@ -173,27 +173,23 @@ function setupEventListeners() {
 }
 
 async function handleLogout() {
-    if (window.toast && window.toast.confirm) {
-        const confirmed = await window.toast.confirm(
-            "로그아웃",
-            "정말 로그아웃하시겠습니까?",
-            { confirmText: "로그아웃", cancelText: "취소" }
-        );
+    const message = "정말 로그아웃하시겠습니까?";
+    const toast = document.body.dataset.logoutConfirm === 'toast'
+        ? (await import('./toast/toast.js')).toast
+        : null;
+    const confirmed = toast
+        ? await toast.confirm("로그아웃", message, { confirmText: "로그아웃", cancelText: "취소" })
+        : window.confirm(message);
+    if (!confirmed) return;
 
-        if (confirmed) {
-            if (localAuthEnabled) { await authReady; await authSession.logout(); window.authStore.clearAuth(); return; }
-            logout().catch(error => console.error('Server logout failed:', error));
-            window.authStore.clearAuth();
-            window.toast.info("로그아웃되었습니다.");
-            window.location.href = '/login';
-        }
-    } else {
-        // Fallback to browser confirm if toast system not available
-        if (confirm("정말 로그아웃하시겠습니까?")) {
-            if (localAuthEnabled) { await authReady; await authSession.logout(); window.authStore.clearAuth(); return; }
-            logout().catch(error => console.error('Server logout failed:', error));
-            window.authStore.clearAuth();
-            window.location.href = '/login';
-        }
+    if (localAuthEnabled) {
+        await authReady;
+        await authSession.logout();
+        window.authStore.clearAuth();
+        return;
     }
+    logout().catch(error => console.error('Server logout failed:', error));
+    window.authStore.clearAuth();
+    toast?.info("로그아웃되었습니다.");
+    window.location.href = '/login';
 }
