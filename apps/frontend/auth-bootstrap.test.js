@@ -82,14 +82,22 @@ test('local authStore keeps user data in memory and refuses legacy token writes'
 });
 
 test.each([false, true])('edit page preserves the local authentication redirect (authenticated=%s)', async authenticated => {
-    const edit = fs.readFileSync('public/src/features/posts/pages/edit/update-post.js', 'utf8');
-    const init = edit.slice(edit.indexOf('async function initPage()'), edit.indexOf('// 기존 이미지 삭제 버튼'));
+    const entry = '/src/features/posts/pages/edit/update-post';
+    const { document } = require('linkedom').parseHTML(fs.readFileSync('public' + entry + '.html', 'utf8'));
     const getPost = jest.fn().mockRejectedValue({ response: { status: 401 } });
     const alert = jest.fn();
-    const window = { LOCAL_AUTH: {}, location: { href: '/login?reason=session' },
+    const window = { LOCAL_AUTH: {}, location: { pathname: '/post/7/edit', href: '/login?reason=session' },
         authStore: { ready: Promise.resolve() } };
-    const run = vm.runInNewContext(`${init}\ninitPage`, { window, normalizeApiError, isAuthenticated: () => authenticated, getPost, postId: 'synthetic', alert, console });
-    await run();
+    const load = browserModules({ window, document, alert, console }, {
+        '/src/features/auth/authSession.js': { isAuthenticated: () => authenticated },
+        '/src/features/posts/api/postApi.js': { getPost, updatePost: jest.fn() },
+        '/src/shared/utils/uploadImage.js': { imageValidationError: jest.fn(), uploadImage: jest.fn() },
+    });
+    await load(entry + '.js');
+    document.dispatchEvent(new document.defaultView.Event('DOMContentLoaded'));
+    await new Promise(resolve => setImmediate(resolve));
+    expect(document.querySelector('#update-btn').disabled).toBe(true);
+    expect(document.querySelector('.editor-status').textContent).toBe('');
     expect(alert).not.toHaveBeenCalled();
     expect(window.location.href).toBe('/login?reason=session');
     expect(getPost).toHaveBeenCalledTimes(authenticated ? 1 : 0);
