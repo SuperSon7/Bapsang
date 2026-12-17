@@ -1,3 +1,4 @@
+import { mountPreviewModal } from '/src/features/posts/feed/previewModal.js';
 import { renderFeedCard } from '/src/features/posts/feed/feedCard.js';
 import { createPager } from '/src/shared/utils/cursorPaging.js';
 import { getPosts } from "/src/features/posts/api/postApi.js";
@@ -7,11 +8,8 @@ const SCROLL_THRESHOLD = 0.1;
 const LOADING_CLASS = 'loading';
 const PAGE_SIZE = 20;
 
-const DEFAULT_AVATAR = '/assets/images/user.png';
-
 // State
 const pager = createPager();
-let modalOpener;
 const seenPostIds = new Set();
 
 // DOM Elements
@@ -19,9 +17,7 @@ const postGridContainer = document.querySelector('.post-grid-container');
 const postTemplate = document.getElementById('post-item-template');
 const scrollTrigger = document.getElementById('infinite-scroll-trigger');
 const endMessage = document.getElementById('end-of-list-message');
-const modal = document.getElementById('post-modal');
-const modalClose = modal.querySelector('.modal-close');
-const modalBackdrop = modal.querySelector('.modal-backdrop');
+const openPreview = mountPreviewModal(document.getElementById('post-modal'));
 const feedStatus = document.getElementById('feed-status');
 const retryButton = document.getElementById('feed-retry');
 const moreButton = document.getElementById('feed-more');
@@ -33,72 +29,10 @@ function createPostElement(post) {
     const card = renderFeedCard(postTemplate, post);
     const opener = card.querySelector('.post-card-inner');
     opener.addEventListener('click', () => {
-        modalOpener = opener;
-        openModal(post, post.postImageUrl || '', post.category || '', post.excerpt || '', post.author.authorProfileUrl || DEFAULT_AVATAR);
+        openPreview(post, opener);
+        lucide.createIcons();
     });
     return card;
-}
-
-/**
- * 모달을 엽니다
- * @param {Object} post - 게시글 데이터
- * @param {string} imageUrl - 이미지 URL
- * @param {string} category - 카테고리
- * @param {string} excerpt - 본문 미리보기
- * @param {string} avatarUrl - 프로필 이미지 URL
- */
-function openModal(post, imageUrl, category, excerpt, avatarUrl) {
-    // 모달 데이터 채우기
-    const modalImage = modal.querySelector('.modal-image');
-    const modalCategory = modal.querySelector('.modal-category');
-    const modalTitle = modal.querySelector('.modal-title');
-    const modalAuthorAvatar = modal.querySelector('.modal-author-avatar');
-    const modalAuthorName = modal.querySelector('.modal-author-name');
-    const modalDate = modal.querySelector('.modal-date');
-    const modalViews = modal.querySelector('.modal-views');
-    const modalLikes = modal.querySelector('.modal-likes');
-    const modalComments = modal.querySelector('.modal-comments');
-    const modalExcerpt = modal.querySelector('.modal-excerpt');
-    const modalDetailLink = modal.querySelector('.modal-detail-link');
-
-    modalImage.parentElement.hidden = !imageUrl;
-    if (imageUrl) modalImage.src = imageUrl;
-    else modalImage.removeAttribute('src');
-    modalImage.alt = post.title;
-    modalCategory.textContent = category;
-    modalCategory.hidden = !category;
-    modalTitle.textContent = post.title;
-    modalAuthorAvatar.src = avatarUrl;
-    modalAuthorAvatar.alt = post.author.nickname;
-    modalAuthorName.textContent = post.author.nickname;
-
-    const date = new Date(post.createdAt);
-    modalDate.textContent = date.toLocaleDateString();
-
-    modalViews.textContent = post.stats.viewCount;
-    modalLikes.textContent = post.stats.likeCount;
-    modalComments.textContent = post.stats.commentCount;
-    modalExcerpt.textContent = excerpt;
-    modalExcerpt.hidden = !excerpt;
-    modalDetailLink.href = `/post/${post.postId}`;
-
-    // 모달 표시
-    modal.showModal();
-    modal.classList.add('active');
-    document.body.style.overflow = 'hidden';
-
-    // Lucide 아이콘 렌더링
-    lucide.createIcons();
-}
-
-/**
- * 모달을 닫습니다
- */
-function closeModal() {
-    modal.close();
-    modal.classList.remove('active');
-    document.body.style.overflow = '';
-    modalOpener?.focus();
 }
 
 /**
@@ -225,28 +159,8 @@ function createObserver() {
     observer.observe(trigger);
 }
 
-/**
- * 모달 이벤트 초기화
- */
-function initModalEvents() {
-    modal.addEventListener('cancel', event => { event.preventDefault(); closeModal(); });
-    // 닫기 버튼 클릭
-    modalClose.addEventListener('click', closeModal);
-
-    // 배경 클릭
-    modalBackdrop.addEventListener('click', closeModal);
-
-    // ESC 키
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && modal.classList.contains('active')) {
-            closeModal();
-        }
-    });
-}
-
 // 초기화
 document.addEventListener("DOMContentLoaded", () => {
-    initModalEvents();
     createObserver();
     loadNextPage();
 
