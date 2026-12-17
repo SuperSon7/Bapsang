@@ -173,18 +173,24 @@ function enterEditMode(postId, commentId, commentLi) {
         moreMenu.classList.remove('active');
     }
 
-    // 텍스트를 textarea로 변경
-    commentContentDiv.innerHTML = `
-        <textarea class="comment-edit-textarea">${originalContent}</textarea>
-        <div class="comment-edit-actions">
-            <button type="button" class="save-edit-btn">저장</button>
-            <button type="button" class="cancel-edit-btn">취소</button>
-        </div>
-    `;
+    const textarea = document.createElement('textarea');
+    textarea.className = 'comment-edit-textarea';
+    textarea.value = originalContent;
 
-    const textarea = commentContentDiv.querySelector('.comment-edit-textarea');
-    const saveBtn = commentContentDiv.querySelector('.save-edit-btn');
-    const cancelBtn = commentContentDiv.querySelector('.cancel-edit-btn');
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'save-edit-btn';
+    saveBtn.textContent = '저장';
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'cancel-edit-btn';
+    cancelBtn.textContent = '취소';
+
+    const actions = document.createElement('div');
+    actions.className = 'comment-edit-actions';
+    actions.append(saveBtn, cancelBtn);
+    commentContentDiv.replaceChildren(textarea, actions);
 
     // 저장 버튼 이벤트
     saveBtn.addEventListener('click', () => saveCommentEdit(postId, commentId, commentLi, textarea.value.trim(), originalContent));
