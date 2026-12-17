@@ -1,30 +1,27 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
 const { parseHTML } = require('linkedom');
+const browserModules = require('../test/browser-modules.cjs');
 
-const directory = path.join(__dirname, '../public/src/features/posts/pages/detail');
-const read = name => fs.readFileSync(path.join(directory, name), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '../public/src/features/posts/pages/detail/post.html'), 'utf8');
+let document, mountComments, renderComment;
+beforeEach(async () => {
+    ({ document } = parseHTML(html));
+    const load = browserModules({ document, window: { authStore: { getNickname: () => null } } });
+    ({ mountComments } = await load('/src/features/comments/commentController.js'));
+    ({ renderComment } = await load('/src/features/comments/commentRenderer.js'));
+});
 
 function comments(getComments = jest.fn()) {
-    const { document } = parseHTML(read('post.html'));
-    const context = vm.createContext({
-        document, getComments, Date,
-        window: { location: { pathname: '/post/17' }, authStore: { getNickname: () => null } }
-    });
-    // Exercise the existing browser modules without running unrelated page initialization.
-    const source = name => read(name).replace(/^import .*$/gm, '').replace(/^export /gm, '');
-    vm.runInContext(source('../../../../shared/utils/cursorPaging.js'), context);
-    vm.runInContext(source('../../../comments/commentRenderer.js'), context);
-    vm.runInContext(source('commentSection.js'), context);
-    vm.runInContext(source('postDetail.js').replace(/^initPage\(\);\s*$/m, ''), context);
+    const container = document.getElementById('post-container');
+    const view = { template: document.getElementById('comment-template'), viewerNickname: null };
     return {
         document,
-        render: comment => context.renderComment(comment, context.getCommentView()),
-        start: page => context.setupCommentPaging(17, page),
-        list: document.getElementById('comment-list'),
-        status: document.getElementById('comment-status'),
-        more: document.getElementById('comment-more')
+        render: comment => renderComment(comment, view),
+        start: initialPage => mountComments(container, { postId: 17, api: { getComments }, initialPage }),
+        list: container.querySelector('#comment-list'),
+        status: container.querySelector('#comment-status'),
+        more: container.querySelector('#comment-more'),
     };
 }
 

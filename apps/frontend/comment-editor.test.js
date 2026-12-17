@@ -17,15 +17,16 @@ function pageDocument() {
 async function fixture() {
     const document = pageDocument();
     const authStore = { getNickname: () => '작성자' };
-    const api = setup({ pathname: '/post/17', document, authStore });
-    const { renderComment } = await api.load('/src/features/comments/commentRenderer.js');
-    const { getCommentView, handleCommentClick } = await api.load('/src/features/posts/pages/detail/commentSection.js');
+    const api = setup({ pathname: '/fixture', document, authStore });
+    const { mountComments } = await api.load('/src/features/comments/commentController.js');
+    const commentsApi = await api.load('/src/features/comments/api/commentsApi.js');
     const comment = { author: { nickname: '작성자' }, createdAt: '2026-12-01T00:00:00' };
-    const row = renderComment({ ...comment, commentId: 'parent', content: original,
-        replies: [{ ...comment, commentId: 'child', content: '답글' }] }, getCommentView());
-    const list = document.getElementById('comment-list');
-    list.addEventListener('click', handleCommentClick);
-    list.append(row);
+    const parent = { ...comment, commentId: 'parent', content: original,
+        replies: [{ ...comment, commentId: 'child', content: '답글' }] };
+    mountComments(document.getElementById('post-container'), {
+        postId: '17', api: commentsApi, initialPage: { items: [parent], hasMore: false },
+    });
+    const row = document.querySelector('#comment-list > li');
     const content = row.querySelector(':scope > .comment-content');
     const reply = row.querySelector('[data-comment-id="child"]');
     Object.defineProperty(content, 'innerHTML', { set() { throw new Error('Editor must not parse HTML'); } });
