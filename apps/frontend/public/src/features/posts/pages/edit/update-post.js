@@ -1,8 +1,8 @@
 import { normalizeApiError } from '/src/core/api/apiError.js';
 import { isAuthenticated } from '/src/features/auth/authSession.js';
 import { getPost, updatePost } from "/src/features/posts/api/postApi.js";
-import { getPresignUrl, uploadToS3 } from "/src/shared/utils/imageApi.js";
-import { renderImagePreview, isFileSizeValid } from "/src/shared/utils/fileUtils.js";
+import { imageValidationError, uploadImage } from "/src/shared/utils/uploadImage.js";
+import { renderImagePreview } from "/src/shared/utils/fileUtils.js";
 import { showLoading, hideLoading, updateLoadingMessage } from "/src/shared/utils/loadingUtil.js";
 import { editorState } from '/src/features/posts/pages/editorState.js';
 const editor = editorState(document.getElementById('update-post-form'));
@@ -20,8 +20,6 @@ if (!postId) {
     alert('게시글 ID를 찾을 수 없습니다.');
     window.location.href = '/index';
 }
-
-const MAX_POST_IMAGE_SIZE_MB = 10; // 10MB
 
 let currentPost = null;
 let isCurrentImageRemoved = false; // 기존 이미지 삭제 여부
@@ -79,12 +77,11 @@ imageInput.addEventListener('change', (event) => {
         return;
     }
 
-    // 파일 크기 검사
-    if (!isFileSizeValid(file, MAX_POST_IMAGE_SIZE_MB)) {
-        alert(`파일 크기는 ${MAX_POST_IMAGE_SIZE_MB}MB를 초과할 수 없습니다.`);
-        imageInput.value = "";
+    const invalid = imageValidationError(file, 'POST_IMAGE');
+    if (invalid) {
+        alert(invalid.code === 'IMAGE_SIZE' ? '파일 크기는 ' + invalid.limitMiB + 'MB를 초과할 수 없습니다.' : invalid.message);
         newImagePreviewSection.style.display = 'none';
-        newImageFile = null;
+        newImageFile = file;
         return;
     }
 
@@ -152,24 +149,14 @@ document.getElementById('update-post-form').addEventListener('submit', async (ev
         if (newImageFile) {
             // 새 이미지를 업로드하는 경우
             try {
-                updateLoadingMessage('이미지 업로드 준비 중...');
-                const presignedData = await getPresignUrl(
-                    newImageFile.name,
-                    newImageFile.type,
-                    newImageFile.size,
-                    "POST_IMAGE"
-                );
-
-                updateLoadingMessage('이미지 업로드 중...');
-                editor.message('사진을 업로드하는 중이에요…');
-                await uploadToS3(presignedData.presignedUrl, newImageFile);
-                postImageKey = presignedData.objectKey;
-
+                postImageKey = await uploadImage(newImageFile, { kind: 'POST_IMAGE', onStage(stage) {
+                    updateLoadingMessage(stage === 'prepare' ? '이미지 업로드 준비 중...' : '이미지 업로드 중...');
+                    if (stage === 'upload') editor.message('사진을 업로드하는 중이에요…');
+                } });
             } catch (error) {
-                console.error('이미지 업로드 실패:', error);
                 hideLoading();
-                window.toast.error('이미지 업로드에 실패했습니다. 다시 시도해주세요.');
-                editor.message('사진 업로드에 실패했어요. 입력은 보존되어 있어요. 다시 시도해 주세요.');
+                window.toast.error(error.stage === 'validate' ? error.message : '이미지 업로드에 실패했습니다. 다시 시도해주세요.');
+                editor.message(error.stage === 'validate' ? error.message : '사진 업로드에 실패했어요. 입력은 보존되어 있어요. 다시 시도해 주세요.');
                 return;
             }
         } else if (!isCurrentImageRemoved && currentPost.contentDetail.postImageUrl) {

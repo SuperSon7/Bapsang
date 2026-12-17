@@ -1,14 +1,13 @@
 import { normalizeApiError } from '/src/core/api/apiError.js';
 import { creatPost } from "/src/features/posts/api/postApi.js";
-import { getPresignUrl, uploadToS3 } from "/src/shared/utils/imageApi.js"
-import { renderImagePreview, isFileSizeValid } from "/src/shared/utils/fileUtils.js";
+import { imageValidationError, uploadImage } from "/src/shared/utils/uploadImage.js";
+import { renderImagePreview } from "/src/shared/utils/fileUtils.js";
 import { showLoading, hideLoading, updateLoadingMessage } from "/src/shared/utils/loadingUtil.js";
 import { editorState } from '/src/features/posts/pages/editorState.js';
 const editor = editorState(document.getElementById('post-form'));
 const imageInput = document.getElementById('image-input');
 const imagePreview = document.getElementById('image-preview');
 const DEFAULT_AVATAR_IMAGE = 'assets/user.png'
-const MAX_PROFILE_SIZE_MB = 10; //10MB
 
 imageInput.addEventListener('change', (event) => {
     const file = event.target.files[0];
@@ -18,10 +17,9 @@ imageInput.addEventListener('change', (event) => {
         return;
     }
 
-    //크기 검사 로직을 util 함수로 대체
-    if (!isFileSizeValid(file,MAX_PROFILE_SIZE_MB)) {
-        window.toast.warning(`파일 크기는 ${MAX_PROFILE_SIZE_MB} MB를 초과할 수 없습니다.`);
-        imageInput.value = "";
+    const invalid = imageValidationError(file, 'POST_IMAGE');
+    if (invalid) {
+        window.toast.warning(invalid.message);
         renderImagePreview(null, imagePreview, DEFAULT_AVATAR_IMAGE);
         return;
     }
@@ -50,37 +48,18 @@ document.getElementById('post-form').addEventListener('submit', async (event) =>
         const imageFile = document.getElementById('image-input').files[0];
         let postImageKey = null;
         if (imageFile) {
-            let presignedUrl;
-            //1. Presigned URL 요청(서버)
             try {
-                updateLoadingMessage('이미지 업로드 준비 중...');
-                //서버에 Presigned URL 요청
-                const presignedData = await getPresignUrl(
-                    imageFile.name, imageFile.type, imageFile.size, "POST_IMAGE"
-                );
-
-                presignedUrl = presignedData.presignedUrl;
-                postImageKey = presignedData.objectKey;
-            } catch (serverError) {
-                console.error('Presigned URL 요청 실패:', normalizeApiError(serverError));
-                hideLoading();
-                window.toast.error('이미지 업로드 준비에 실패했습니다. (파일 크기/타입 확인)');
-                editor.message('사진 업로드 준비에 실패했어요. 입력은 보존되어 있어요. 다시 시도해 주세요.');
-                return;
-            }
-            console.log('url요청 끝')
-            //2. S3에 업로드
-
-            try {
-                updateLoadingMessage('이미지 업로드 중...');
-                editor.message('사진을 업로드하는 중이에요…');
-                await uploadToS3(presignedUrl, imageFile);
-
+                postImageKey = await uploadImage(imageFile, { kind: 'POST_IMAGE', onStage(stage) {
+                    updateLoadingMessage(stage === 'prepare' ? '이미지 업로드 준비 중...' : '이미지 업로드 중...');
+                    if (stage === 'upload') editor.message('사진을 업로드하는 중이에요…');
+                } });
             } catch (error) {
-                console.error('이미지 업로드 실패:', normalizeApiError(error));
                 hideLoading();
-                window.toast.error('이미지 업로드 오류, 다시 시도해 주세요.');
-                editor.message('사진 업로드에 실패했어요. 입력은 보존되어 있어요. 다시 시도해 주세요.');
+                window.toast.error(error.message);
+                if (error.stage === 'validate') editor.message(error.message);
+                else editor.message(error.stage === 'prepare'
+                    ? '사진 업로드 준비에 실패했어요. 입력은 보존되어 있어요. 다시 시도해 주세요.'
+                    : '사진 업로드에 실패했어요. 입력은 보존되어 있어요. 다시 시도해 주세요.');
                 return;
             }
         }
