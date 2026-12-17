@@ -148,3 +148,62 @@ test('a late expiry from the original token reuses the completed refresh', async
     await expect(delayed).resolves.toBe('/posts/late');
     expect(adapter.mock.calls.filter(([config]) => config.url === refreshPath)).toHaveLength(1);
 });
+
+test.each(['success', 'failure', 'cancel'])('older expiry joins the second refresh until %s', async outcome => {
+    const { load, adapter, location, localStorage } = setup({ initialToken: 'fixture-old' });
+    const { getPost } = await load('/src/features/posts/api/postApi.js');
+    let expireOld, finishRefresh, failRefresh;
+    const oldResponse = new Promise(resolve => { expireOld = resolve; });
+    const secondRefresh = new Promise((resolve, reject) => { finishRefresh = resolve; failRefresh = reject; });
+    const sends = [];
+    let refreshes = 0;
+    adapter.mockImplementation(async config => {
+        if (config.url === refreshPath) {
+            refreshes++;
+            const headers = refreshes === 1 ? renewedHeaders : await secondRefresh;
+            return { config, status: 200, headers };
+        }
+        sends.push([config.url, config.headers.get('Authorization')]);
+        if (config._isRetry) return { config, status: 200, headers: {}, data: config.url };
+        if (config.url === '/posts/late') await oldResponse;
+        throw axiosError(401, { code: 'T002' }, config);
+    });
+    const late = getPost('late');
+    await expect(getPost('first')).resolves.toBe('/posts/first');
+    const second = getPost('second');
+    const results = Promise.allSettled([late, second]);
+    await nextTurn();
+    expect(refreshes).toBe(2);
+    expireOld();
+    await nextTurn();
+    const tokensFor = id => sends.filter(([url]) => url === '/posts/' + id).map(([, token]) => token);
+    expect(tokensFor('late')).toEqual(['Bearer fixture-old']);
+    expect(tokensFor('second')).toEqual(['Bearer fixture-renewed']);
+
+    const latestHeaders = { authorization: 'Bearer fixture-latest' };
+    if (outcome === 'success') {
+        finishRefresh(latestHeaders);
+        expect(await results).toEqual(['late', 'second'].map(id => ({ status: 'fulfilled', value: '/posts/' + id })));
+        expect(tokensFor('late')).toEqual(['Bearer fixture-old', latestHeaders.authorization]);
+        expect(tokensFor('second')).toEqual(['Bearer fixture-renewed', latestHeaders.authorization]);
+        expect(localStorage.getItem('accessToken')).toBe('fixture-latest');
+        expect(location.href).toBe('/index');
+    } else {
+        let error;
+        if (outcome === 'failure') {
+            error = axiosError(403, {});
+            failRefresh(error);
+        } else {
+            error = rejectNext(adapter, 401, { code: 'T003' });
+            await expect(getPost('terminal')).rejects.toBe(error);
+        }
+        expect(await results).toEqual([late, second].map(() => ({ status: 'rejected', reason: error })));
+        finishRefresh(latestHeaders);
+        await nextTurn();
+        expect(tokensFor('late')).toHaveLength(1);
+        expect(tokensFor('second')).toHaveLength(1);
+        expect(localStorage.getItem('accessToken')).toBeNull();
+        expect(location.href).toBe('/login');
+    }
+    expect(refreshes).toBe(2);
+});
