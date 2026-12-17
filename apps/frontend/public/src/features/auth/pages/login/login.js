@@ -1,3 +1,4 @@
+import { authStore } from '/src/features/auth/authStore.js';
 import { toast } from '/src/shared/component/toast/toast.js';
 import { normalizeApiError } from '/src/core/api/apiError.js';
 import { safeReturnPath } from '../../returnPath.js';
@@ -45,7 +46,7 @@ document.getElementById('login-form').addEventListener('submit', async (event) =
 
         // 3. authStore에 토큰 저장
         if (newAccessToken) {
-            window.authStore.setAccessToken(newAccessToken);
+            authStore.setAccessToken(newAccessToken);
             console.log('토큰 저장 성공');
         }
 
@@ -53,12 +54,12 @@ document.getElementById('login-form').addEventListener('submit', async (event) =
         // (getUser는 내부적으로 accessToken을 사용하여 /users/me 호출)
         try {
             const userData = await getUser();
-            window.authStore.setUser(userData);
+            authStore.setUser(userData);
             console.log('사용자 정보 조회 완료:', userData);
         } catch (userError) {
             console.warn('사용자 정보 조회 실패, 기본 정보만 저장:', userError);
             // 기본 정보만 저장
-            window.authStore.setUser({
+            authStore.setUser({
                 nickname: response.nickname
             });
         }

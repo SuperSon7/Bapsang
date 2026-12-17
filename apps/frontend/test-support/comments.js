@@ -7,7 +7,9 @@ const html = fs.readFileSync(path.join(__dirname, '../public/src/features/posts/
 let document, mountComments, renderComment;
 beforeEach(async () => {
     ({ document } = parseHTML(html));
-    const load = browserModules({ document, window: { authStore: { getNickname: () => null } } });
+    const load = browserModules({ document, window: {} }, {
+        '/auth/config.js': {}, '/src/features/auth/authStore.js': { authStore: { getNickname: () => null } },
+    });
     ({ mountComments } = await load('/src/features/comments/commentController.js'));
     ({ renderComment } = await load('/src/features/comments/commentRenderer.js'));
 });

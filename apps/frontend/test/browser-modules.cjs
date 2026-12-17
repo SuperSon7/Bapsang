@@ -20,16 +20,20 @@ module.exports = function browserModules(globals, overrides = {}) {
             }
             const filename = path.join(__dirname, '../public', url.pathname);
             const source = readFileSync(filename, 'utf8');
-            modules.set(url.href, new vm.SourceTextModule(source, { context, identifier: url.href }));
+            modules.set(url.href, new vm.SourceTextModule(source, {
+                context, identifier: url.href,
+                importModuleDynamically: (child, parent) => load(child, parent.identifier),
+            }));
         }
         return modules.get(url.href);
     }
-    return async function load(specifier) {
-        const entry = resolve(specifier, 'https://bapsang.test');
+    async function load(specifier, parent = 'https://bapsang.test') {
+        const entry = resolve(specifier, parent);
         if (entry.status === 'unlinked') {
             await entry.link((child, parent) => resolve(child, parent.identifier));
         }
         if (entry.status === 'linked') await entry.evaluate();
         return entry.namespace;
-    };
+    }
+    return load;
 };

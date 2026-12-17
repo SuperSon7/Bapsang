@@ -1,6 +1,12 @@
 import apiClient from "/src/core/api/api.js";
 
 
+// The header and profile form share the first read in this document.
+let initialUser;
+export function getInitialUser() {
+    return initialUser ??= getUser().catch(error => { initialUser = null; throw error; });
+}
+
 export async function getUser() {
     try {
         const response = await apiClient.get(`/users/me`);

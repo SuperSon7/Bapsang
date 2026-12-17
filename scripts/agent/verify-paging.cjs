@@ -60,7 +60,7 @@ const assert = require('node:assert/strict');
         assert.equal(await page.locator('#comment-more').isVisible(), false);
         await page.route('**/api/v1/posts/1/comments/*', route => route.fulfill({ status: 204 }));
         await page.evaluate(async () => {
-            window.authStore.setUser({ nickname: 'owner' });
+            (await import('/src/features/auth/authStore.js')).authStore.setUser({ nickname: 'owner' });
             const { renderComment } = await import('/src/features/comments/commentRenderer.js');
             const row = id => ({ commentId: id, content: id, author: { nickname: 'owner' }, createdAt: '2026-12-01', replies: [] });
             const root = { ...row('root'), replies: [{ ...row('middle'), replies: [row('leaf')] }] };

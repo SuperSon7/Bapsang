@@ -47,14 +47,14 @@ async function checkAuth(browser, local) {
             body: 'export default class { async init() { return false; } clearToken() {} }',
         }));
         await page.goto(base + '/login');
-        await page.waitForFunction(() => window.authStore && window.axios && window.lucide);
-        await page.evaluate(() => window.authStore.ready);
+        await page.waitForFunction(() => window.axios && window.lucide);
+        await page.evaluate(async () => (await import('/src/features/auth/authStore.js')).authStore.ready);
         if (local) {
             await page.getByRole('button', { name: 'Keycloak으로 로그인' }).waitFor();
             assert.equal(await page.evaluate(() => localStorage.getItem('accessToken')), null);
         } else {
             assert.ok(await page.locator('#email').isVisible());
-            assert.equal(await page.evaluate(() => window.authStore.getAccessToken()), 'legacy-fixture');
+            assert.equal(await page.evaluate(async () => (await import('/src/features/auth/authStore.js')).authStore.getAccessToken()), 'legacy-fixture');
         }
         assert.equal(requests.filter(path => path === '/auth/keycloak.js').length, local ? 1 : 0);
         assert.deepEqual(errors, []);

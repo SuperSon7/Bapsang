@@ -1,3 +1,4 @@
+import { authStore } from '/src/features/auth/authStore.js';
 import { toast } from '/src/shared/component/toast/toast.js';
 import { insertRootComment, renderCommentPage } from './commentRenderer.js';
 import { createPager } from '/src/shared/utils/cursorPaging.js';
@@ -206,7 +207,7 @@ export function mountComments(container, { postId, api, initialPage }) {
     const input = container.querySelector('#comment-input');
     const submit = container.querySelector('#comment-submit-btn');
     const template = container.ownerDocument.getElementById('comment-template');
-    const view = () => ({ template, viewerNickname: window.authStore.getNickname() });
+    const view = () => ({ template, viewerNickname: authStore.getNickname() });
 
     list.addEventListener('click', event => handleCommentClick(event, postId, api));
     container.querySelector('.comment-jump')?.addEventListener('click', () => input.focus());

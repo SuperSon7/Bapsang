@@ -1,3 +1,4 @@
+import { authStore } from '/src/features/auth/authStore.js';
 import { isAuthenticated } from './authSession.js';
 
 let pendingDialog = false;
@@ -12,7 +13,7 @@ export function restoreCommentDraft(postId, input) {
 }
 
 export async function requireLogin(action, { postId, input, returnPath } = {}) {
-    await window.authStore?.ready;
+    await authStore.ready;
     if (isAuthenticated()) return true;
     if (pendingDialog) return false;
     pendingDialog = true;

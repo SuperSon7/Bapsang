@@ -1,6 +1,7 @@
+import { authStore } from '/src/features/auth/authStore.js';
 import { normalizeApiError } from '/src/core/api/apiError.js';
 import { logout } from "/src/features/auth/api/authApi.js";
-import { getUser } from "/src/features/user/api/userApi.js";
+import { getInitialUser } from "/src/features/user/api/userApi.js";
 import { requireLogin } from '/src/features/auth/protectedAction.js';
 import { localAuthEnabled, authReady, authSession, isAuthenticated } from '/src/features/auth/authSession.js';
 
@@ -48,7 +49,7 @@ function initializeLayoutFunctionality() {
 }
 
 async function handleAuthUIState() {
-    await window.authStore?.ready;
+    await authStore.ready;
     const loggedInView = document.getElementById('logged-in-view');
     const loggedOutView = document.getElementById('logged-out-view');
     const currentPath = window.location.pathname;
@@ -78,7 +79,7 @@ async function handleAuthUIState() {
 
     // Normal handling for other pages based on authentication status
 
-    if (window.authStore && isAuthenticated()) {
+    if (isAuthenticated()) {
         loggedInView.style.display = 'flex';
         loggedOutView.style.display = 'none';
         await loadUserProfile();
@@ -90,15 +91,15 @@ async function handleAuthUIState() {
 
 async function loadUserProfile() {
     try {
-        let user = window.authStore.getUser();
+        let user = authStore.getUser();
         if (!user) {
             console.log('Fetching user from server...');
-            user = await getUser();
+            user = await getInitialUser();
             console.log('User data from server:', user);
-            window.authStore.setUser(user);
+            authStore.setUser(user);
         }
 
-        const profileImageUrl = window.authStore.getProfileImageUrl();
+        const profileImageUrl = authStore.getProfileImageUrl();
         const userImageElem = document.getElementById('user-menu-image');
 
         if (userImageElem) {
@@ -113,7 +114,7 @@ async function loadUserProfile() {
         console.error('Failed to load user profile:', error);
         if (normalizeApiError(error).kind === 'auth') {
             console.log('Token expired. Clearing auth and redirecting to login.');
-            window.authStore.clearAuth();
+            authStore.clearAuth();
             window.location.href = '/login';
         }
     }
@@ -185,11 +186,11 @@ async function handleLogout() {
     if (localAuthEnabled) {
         await authReady;
         await authSession.logout();
-        window.authStore.clearAuth();
+        authStore.clearAuth();
         return;
     }
     logout().catch(error => console.error('Server logout failed:', error));
-    window.authStore.clearAuth();
+    authStore.clearAuth();
     toast?.info("로그아웃되었습니다.");
     window.location.href = '/login';
 }
