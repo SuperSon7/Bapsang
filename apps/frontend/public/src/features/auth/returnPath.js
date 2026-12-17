@@ -1,6 +1,12 @@
 const fallback = '/index';
 const isLoginPath = path => /^\/login\/*$/i.test(path) || /\/auth\/pages\/login\//i.test(path);
 
+/**
+ * Return the same-origin pathname and query, or /index.
+ * @param {unknown} value
+ * @param {string} origin
+ * @returns {string}
+ */
 export function safeReturnPath(value, origin) {
     if (typeof value !== 'string' || !/^(?:\/(?!\/)|https?:\/\/)/i.test(value)
         || /[\\\u0000-\u001f\u007f]/.test(value)) return fallback;
@@ -15,6 +21,11 @@ export function safeReturnPath(value, origin) {
     }
 }
 
+/**
+ * Preserve an eligible internal return path when leaving for login.
+ * @param {Location} location
+ * @returns {void}
+ */
 export function redirectToLogin(location) {
     if (isLoginPath(location.pathname)) return;
     const path = safeReturnPath(location.pathname + (location.search || ''), location.origin);

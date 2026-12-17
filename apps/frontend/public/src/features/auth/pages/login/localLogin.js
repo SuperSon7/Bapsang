@@ -1,6 +1,10 @@
 import { authStore } from '/src/features/auth/authStore.js';
 import { authSession, goToLogin, isAuthenticated } from '/src/features/auth/authSession.js';
 
+/**
+ * Initialize the Keycloak login or callback screen.
+ * @returns {Promise<void>}
+ */
 export async function initializeLocalLogin() {
     const form = document.getElementById('login-form');
     form.classList.add('local-auth');
