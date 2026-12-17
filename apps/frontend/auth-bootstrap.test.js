@@ -88,7 +88,7 @@ test.each([false, true])('edit page preserves the local authentication redirect 
     const alert = jest.fn();
     const window = { LOCAL_AUTH: {}, location: { href: '/login?reason=session' },
         authStore: { ready: Promise.resolve() } };
-    const run = vm.runInNewContext(`${init}\ninitPage`, { window, isAuthenticated: () => authenticated, getPost, postId: 'synthetic', alert, console });
+    const run = vm.runInNewContext(`${init}\ninitPage`, { window, normalizeApiError, isAuthenticated: () => authenticated, getPost, postId: 'synthetic', alert, console });
     await run();
     expect(alert).not.toHaveBeenCalled();
     expect(window.location.href).toBe('/login?reason=session');

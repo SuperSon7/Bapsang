@@ -1,3 +1,4 @@
+import { normalizeApiError } from '/src/core/api/apiError.js';
 import { safeReturnPath } from '../../returnPath.js';
 import { login } from "/src/features/auth/api/authApi.js";
 import { getUser } from "/src/features/user/api/userApi.js";
@@ -71,11 +72,10 @@ document.getElementById('login-form').addEventListener('submit', async (event) =
 
     } catch (error) {
         console.error('로그인 실패:', error);
-        if (error.response?.status === 401) {
-            window.toast.error('이메일 또는 비밀번호가 올바르지 않습니다.');
-        } else {
-            window.toast.error('로그인 중 오류가 발생했습니다.');
-        }
+        window.toast.error(normalizeApiError(error, {
+            auth: '이메일 또는 비밀번호가 올바르지 않습니다.',
+            default: '로그인 중 오류가 발생했습니다.',
+        }).message);
     }
 });
 

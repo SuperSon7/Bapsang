@@ -1,3 +1,4 @@
+import { normalizeApiError } from '/src/core/api/apiError.js';
 import apiClient from "/src/core/api/api.js";
 import { passwordCheck, updatePassword } from "/src/features/auth/api/authApi.js";
 
@@ -150,7 +151,7 @@ document.getElementById('update-password-form').addEventListener('submit', async
         console.error('비밀번호 수정 실패:', error);
 
         // 현재 비밀번호가 틀린 경우
-        if (error.response && error.response.status === 401) {
+        if (normalizeApiError(error).kind === 'auth') {
             currentPasswordVerified.textContent = '현재 비밀번호가 올바르지 않습니다.';
             currentPasswordVerified.classList.add('error');
             currentPasswordVerified.style.display = 'block';

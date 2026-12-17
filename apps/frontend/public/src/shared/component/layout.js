@@ -1,3 +1,4 @@
+import { normalizeApiError } from '/src/core/api/apiError.js';
 import { logout } from "/src/features/auth/api/authApi.js";
 import { getUser } from "/src/features/user/api/userApi.js";
 import { requireLogin } from '/src/features/auth/protectedAction.js';
@@ -109,7 +110,7 @@ async function loadUserProfile() {
     } catch (error) {
         if (localAuthEnabled) return; // Local interceptor owns the reason and redirect.
         console.error('Failed to load user profile:', error);
-        if (error.response && error.response.status === 401) {
+        if (normalizeApiError(error).kind === 'auth') {
             console.log('Token expired. Clearing auth and redirecting to login.');
             window.authStore.clearAuth();
             window.location.href = '/login';

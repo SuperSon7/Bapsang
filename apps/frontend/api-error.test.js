@@ -31,3 +31,17 @@ test('preserves the MVC errorCode without exposing the request or raw server mes
         status: 401, code: 'E401-1', kind: 'auth', message: '로그인이 필요합니다.',
     });
 });
+
+test('screen-specific messages override only their matching kind or page default', () => {
+    const timeout = { code: 'ETIMEDOUT' };
+    const page = { auth: '로그인 안내', default: '화면별 안내' };
+    expect(normalizeApiError({ response: { status: 401 } }, page).message).toBe(page.auth);
+    expect(normalizeApiError(timeout, page).message).toBe(page.default);
+    expect(normalizeApiError(timeout, { auth: page.auth }).message).toBe('요청 시간이 초과되었습니다.');
+});
+
+test('a missing response or a malformed application code never exposes an object as the code', () => {
+    expect(normalizeApiError(null)).toMatchObject({ status: null, code: null, kind: 'network' });
+    expect(normalizeApiError({ response: { status: 500, data: { code: { details: 'fixture' } } } }))
+        .toMatchObject({ code: null, kind: 'server' });
+});

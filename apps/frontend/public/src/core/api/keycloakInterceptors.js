@@ -1,10 +1,10 @@
-import { normalizeApiError, loginReasonForError } from './apiError.js';
+import { genericApiErrorMessage, normalizeApiError, loginReasonForError } from './apiError.js';
 import { authSession, authReady, goToLogin } from '/src/features/auth/authSession.js';
 
 // Never pass Axios config/headers to UI logging: they contain the bearer token.
 function publicError(error) {
-    const safe = new Error('요청을 완료하지 못했습니다.');
-    if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') safe.code = error.code;
+    const safe = new Error(genericApiErrorMessage);
+    if (['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT'].includes(error.code)) safe.code = error.code;
     if (error.response) safe.response = { status: error.response.status, data: {
         code: error.response.data?.code, errorCode: error.response.data?.errorCode,
     } };

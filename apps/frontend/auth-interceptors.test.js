@@ -1,7 +1,7 @@
 const browserModules = require('./test/browser-modules.cjs');
-let redirectToLogin, normalizeApiError, loginReasonForError;
+let redirectToLogin, genericApiErrorMessage, normalizeApiError, loginReasonForError;
 beforeAll(async () => {
-    ({ normalizeApiError, loginReasonForError } = await browserModules({})('/src/core/api/apiError.js'));
+    ({ genericApiErrorMessage, normalizeApiError, loginReasonForError } = await browserModules({})('/src/core/api/apiError.js'));
     ({ redirectToLogin } = await browserModules({ URL })('/src/features/auth/returnPath.js'));
 });
 const fs = require('fs');
@@ -20,7 +20,7 @@ function fixture(local = false, baseURL = '/api/v1', keycloakAudience = 'bapsang
     const goToLogin = jest.fn();
     const axios = { post: jest.fn().mockResolvedValue({ headers: { authorization: 'Bearer new-access' } }) };
     const window = { location: { pathname: '/user/me', href: '/user/me', origin: 'http://localhost:3000' } };
-    const context = { normalizeApiError, loginReasonForError, redirectToLogin, localAuthEnabled: local, authSession: session, authReady: Promise.resolve(), goToLogin,
+    const context = { genericApiErrorMessage, normalizeApiError, loginReasonForError, redirectToLogin, localAuthEnabled: local, authSession: session, authReady: Promise.resolve(), goToLogin,
         localStorage: storage, window, axios, console: { log() {}, warn() {}, error() {} } };
     vm.runInNewContext(`${source('keycloakInterceptors')}\n${source('interceptors')}\nsetupInterceptors(client, { keycloakAudience });`, { ...context, client, keycloakAudience, URL });
     const expired = () => {

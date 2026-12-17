@@ -1,3 +1,4 @@
+import { normalizeApiError } from '/src/core/api/apiError.js';
 import { isAuthenticated } from '/src/features/auth/authSession.js';
 import { getPost, updatePost } from "/src/features/posts/api/postApi.js";
 import { getPresignUrl, uploadToS3 } from "/src/shared/utils/imageApi.js";
@@ -51,7 +52,7 @@ async function initPage() {
         }
 
     } catch (error) {
-        if (window.LOCAL_AUTH && error.response?.status === 401) return;
+        if (window.LOCAL_AUTH && normalizeApiError(error).kind === 'auth') return;
         console.error('게시글 조회 실패:', error);
         editor.message('레시피를 불러오지 못했어요. 새로고침해 다시 시도해 주세요.');
     }
@@ -204,13 +205,11 @@ document.getElementById('update-post-form').addEventListener('submit', async (ev
         editor.message('저장하지 못했어요. 입력은 보존되어 있어요. 다시 시도해 주세요.');
         hideLoading();
 
-        if (error.response && error.response.status === 403) {
-            window.toast.error('게시글 수정 권한이 없습니다.');
-        } else if (error.response && error.response.status === 404) {
-            window.toast.error('게시글을 찾을 수 없습니다.');
-        } else {
-            window.toast.error('게시글 수정에 실패했습니다. 다시 시도해주세요.');
-        }
+        window.toast.error(normalizeApiError(error, {
+            forbidden: '게시글 수정 권한이 없습니다.',
+            notFound: '게시글을 찾을 수 없습니다.',
+            default: '게시글 수정에 실패했습니다. 다시 시도해주세요.',
+        }).message);
     } finally {
         if (!navigating) editor.finish();
     }

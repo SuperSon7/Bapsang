@@ -1,3 +1,5 @@
+export const genericApiErrorMessage = '요청을 완료하지 못했습니다.';
+
 const messages = {
     network: '서버에 연결하지 못했습니다.',
     timeout: '요청 시간이 초과되었습니다.',
@@ -5,7 +7,7 @@ const messages = {
     forbidden: '권한이 없습니다.',
     notFound: '요청한 항목을 찾을 수 없습니다.',
     validation: '입력한 내용을 확인해주세요.',
-    server: '요청을 완료하지 못했습니다.',
+    server: genericApiErrorMessage,
 };
 
 function errorKind(status, code) {
@@ -17,12 +19,14 @@ function errorKind(status, code) {
     return status >= 400 && status < 500 ? 'validation' : 'server';
 }
 
-export function normalizeApiError(error) {
+export function normalizeApiError(error, pageMessages = {}) {
     const status = error?.response?.status ?? null;
     const data = error?.response?.data;
-    const code = data?.code || data?.errorCode || error?.code || null;
+    const code = [data?.code, data?.errorCode, error?.code]
+        .find(value => typeof value === 'string' && value.length > 0) ?? null;
     const kind = errorKind(status, code);
-    const message = status === 409 ? '이미 사용 중인 값입니다.' : messages[kind];
+    const message = pageMessages[kind] ?? pageMessages.default
+        ?? (status === 409 ? '이미 사용 중인 값입니다.' : messages[kind]);
     return { status, code, kind, message };
 }
 
