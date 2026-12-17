@@ -44,6 +44,12 @@ function refreshAccessToken() {
     return flight.promise;
 }
 
+/**
+ * Install request and response handlers on this client once. Successful requests expose response.data unless returnFullResponse is set.
+ * @param {import('axios').AxiosInstance} apiClient
+ * @param {{keycloakAudience?: string}} [options]
+ * @returns {void}
+ */
 export const setupInterceptors = (apiClient, options) => {
     if (localAuthEnabled) return setupKeycloakInterceptors(apiClient, options);
     // 요청 인터셉터
