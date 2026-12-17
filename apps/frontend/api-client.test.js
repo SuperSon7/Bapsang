@@ -13,6 +13,20 @@ function setup({ pathname = '/index', document } = {}) {
     return { load, adapter, localStorage, location, toast };
 }
 
+// Axios adapters reject non-2xx responses and attach the original request config.
+function rejectNext(adapter, status, data) {
+    const error = status
+        ? new axios.AxiosError('Request failed with status code ' + status,
+            status >= 500 ? 'ERR_BAD_RESPONSE' : 'ERR_BAD_REQUEST', undefined, undefined,
+            { status, data: JSON.stringify(data), headers: {} })
+        : new axios.AxiosError('Network Error', 'ERR_NETWORK');
+    adapter.mockImplementationOnce(async config => {
+        error.config = config;
+        throw error;
+    });
+    return error;
+}
+
 test('2xx passes the decoded response body through the post API', async () => {
     const { adapter, load } = setup();
     const { getPost } = await load('/src/features/posts/api/postApi.js');
@@ -33,3 +47,55 @@ test('login can read both the response headers and the JSON body via returnFullR
 
     await expect(login('tester@example.test', 'fixture')).resolves.toEqual({ nickname: '테스트', authHeader: 'Bearer fixture' });
 });
+
+test.each([
+    [404, { errorCode: 'E404-1', message: '해당 리소스를 찾을 수 없습니다.' }],
+    [500, { errorCode: 'E500-1', message: '서버가 아파요.' }],
+])('HTTP %i preserves the same Axios error and server body for the caller', async (status, data) => {
+    const { adapter, load, localStorage, location } = setup();
+    const { getPost } = await load('/src/features/posts/api/postApi.js');
+    const error = rejectNext(adapter, status, data);
+
+    await expect(getPost('sample')).rejects.toBe(error);
+    expect(error.response).toMatchObject({ status, data });
+    expect(adapter).toHaveBeenCalledTimes(1);
+    expect(localStorage.removeItem).not.toHaveBeenCalled();
+    expect(location.href).toBe('/index');
+});
+
+test('a network failure reaches the caller without an HTTP response or login redirect', async () => {
+    const { adapter, load, localStorage, location } = setup();
+    const { getPost } = await load('/src/features/posts/api/postApi.js');
+    const error = rejectNext(adapter);
+
+    await expect(getPost('sample')).rejects.toBe(error);
+    expect(error.code).toBe('ERR_NETWORK');
+    expect(error.response).toBeUndefined();
+    expect(adapter).toHaveBeenCalledTimes(1);
+    expect(localStorage.removeItem).not.toHaveBeenCalled();
+    expect(location.href).toBe('/index');
+});
+
+test('a 401 with T002 triggers the legacy refresh request', async () => {
+    const { adapter, load } = setup();
+    const { getPost } = await load('/src/features/posts/api/postApi.js');
+    rejectNext(adapter, 401, { code: 'T002' });
+    const refreshFailure = rejectNext(adapter, 401, { code: 'T003' });
+
+    await expect(getPost('sample')).rejects.toBe(refreshFailure);
+    expect(adapter).toHaveBeenCalledTimes(2);
+    expect(adapter.mock.calls[1][0]).toMatchObject({ method: 'post', url: '/api/v1/auth/refresh', withCredentials: true });
+});
+
+test.each([{ code: 'T001' }, { code: 'T003' }, { errorCode: 'E401-1' }])(
+    'other 401 responses clear legacy access and direct the caller to login (%j)', async data => {
+        const { adapter, load, localStorage, location } = setup();
+        const { getPost } = await load('/src/features/posts/api/postApi.js');
+        const error = rejectNext(adapter, 401, data);
+
+        await expect(getPost('sample')).rejects.toBe(error);
+        expect(adapter).toHaveBeenCalledTimes(1);
+        expect(localStorage.removeItem).toHaveBeenCalledWith('accessToken');
+        expect(location.href).toBe('/login');
+    }
+);
