@@ -15,11 +15,12 @@ function comments(getComments = jest.fn()) {
     // Exercise the existing browser modules without running unrelated page initialization.
     const source = name => read(name).replace(/^import .*$/gm, '').replace(/^export /gm, '');
     vm.runInContext(source('../../../../shared/utils/cursorPaging.js'), context);
+    vm.runInContext(source('../../../comments/commentRenderer.js'), context);
     vm.runInContext(source('commentSection.js'), context);
     vm.runInContext(source('postDetail.js').replace(/^initPage\(\);\s*$/m, ''), context);
     return {
         document,
-        render: context.renderComment,
+        render: comment => context.renderComment(comment, context.getCommentView()),
         start: page => context.setupCommentPaging(17, page),
         list: document.getElementById('comment-list'),
         status: document.getElementById('comment-status'),

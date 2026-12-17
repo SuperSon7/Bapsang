@@ -62,10 +62,12 @@ const assert = require('node:assert/strict');
         await page.evaluate(async () => {
             window.authStore.setUser({ nickname: 'owner' });
             window.toast.confirm = async () => true;
-            const { renderComment } = await import('/src/features/posts/pages/detail/commentSection.js');
+            const { renderComment } = await import('/src/features/comments/commentRenderer.js');
             const row = id => ({ commentId: id, content: id, author: { nickname: 'owner' }, createdAt: '2026-12-01', replies: [] });
             const root = { ...row('root'), replies: [{ ...row('middle'), replies: [row('leaf')] }] };
-            document.getElementById('comment-list').appendChild(renderComment(root));
+            document.getElementById('comment-list').appendChild(renderComment(root, {
+                template: document.getElementById('comment-template'), viewerNickname: 'owner',
+            }));
         });
         for (const id of ['middle', 'root']) {
             const row = page.locator(`[data-comment-id="${id}"]`);
