@@ -1,10 +1,6 @@
 import { isAuthenticated } from './authSession.js';
 
 let pendingDialog = false;
-const promptStyle = document.createElement('link');
-promptStyle.rel = 'stylesheet';
-promptStyle.href = '/src/features/auth/protectedAction.css';
-document.head.append(promptStyle);
 const draftKey = postId => `bapsang-comment-draft:${postId}`;
 
 export function restoreCommentDraft(postId, input) {
