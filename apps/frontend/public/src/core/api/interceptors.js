@@ -85,7 +85,7 @@ export const setupInterceptors = (apiClient) => {
             }
 
             originalRequest._isRetry = true;
-            if (originalRequest._legacyTokenVersion === tokenVersion) await refreshAccessToken();
+            if (activeRefresh || originalRequest._legacyTokenVersion === tokenVersion) await refreshAccessToken();
             if (originalRequest._legacySession !== sessionGeneration) throw error;
             return apiClient(originalRequest);
         }
