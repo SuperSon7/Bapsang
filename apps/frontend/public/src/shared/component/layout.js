@@ -13,7 +13,9 @@ async function fetchLayoutAndInitialize() {
         const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
         const header = doc.querySelector('#layout-header header');
         const footer = doc.querySelector('#layout-footer footer');
-        if (!header || !footer) throw new Error('Incomplete layout.html');
+        if (!header?.querySelector('nav a[href]') || !footer?.textContent.trim()) {
+            throw new Error('Incomplete layout.html');
+        }
 
         document.getElementById('header-placeholder').replaceChildren(header);
         document.getElementById('footer-placeholder').replaceChildren(footer);

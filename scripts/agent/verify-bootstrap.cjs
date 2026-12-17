@@ -8,7 +8,7 @@ async function checkFallback(browser, width, failure) {
         await page.route('**/src/shared/component/layout.html', route => {
             if (failure === 'network') return route.abort();
             if (failure === 'missing') return route.fulfill({ status: 404 });
-            return route.fulfill({ contentType: 'text/html', body: '<div id="layout-header"></div>' });
+            return route.fulfill({ contentType: 'text/html', body: '<div id="layout-header"><header></header></div><div id="layout-footer"><footer></footer></div>' });
         });
         await page.goto(base + '/login');
         const nav = page.getByRole('navigation', { name: '기본 메뉴' });
