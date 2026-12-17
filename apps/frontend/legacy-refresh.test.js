@@ -59,7 +59,7 @@ async function startBatch() {
     expect(settled).not.toHaveBeenCalled();
     expect(localStorage.getItem('accessToken')).toBe('fixture-old');
     expect(location.href).toBe('/index');
-    return { adapter, localStorage, location, paths, sends, outcomes, succeedRefresh, failRefresh, refreshConfig: refreshCalls[0][0] };
+    return { adapter, getPost, settled, localStorage, location, paths, sends, outcomes, succeedRefresh, failRefresh, refreshConfig: refreshCalls[0][0] };
 }
 
 test('three expired reads share one refresh and each receives its own retried response', async () => {
@@ -94,4 +94,37 @@ test.each([
     expect(batch.adapter).toHaveBeenCalledTimes(4);
     expect(batch.localStorage.getItem('accessToken')).toBeNull();
     expect(batch.location.href).toBe('/login');
+});
+
+test('a terminal 401 settles every pending call before a late refresh response arrives', async () => {
+    const batch = await startBatch();
+    const error = rejectNext(batch.adapter, 401, { code: 'T003' });
+    await expect(batch.getPost('terminal')).rejects.toBe(error);
+    await nextTurn();
+    expect(batch.settled).toHaveBeenCalledTimes(3);
+    expect(await batch.outcomes).toEqual(batch.paths.map(() => ({ status: 'rejected', reason: error })));
+    expect(batch.localStorage.getItem('accessToken')).toBeNull();
+
+    batch.succeedRefresh(renewedHeaders);
+    await nextTurn();
+    expect(batch.localStorage.setItem).not.toHaveBeenCalled();
+    expect(batch.adapter).toHaveBeenCalledTimes(5);
+    expect(batch.location.href).toBe('/login');
+});
+
+test.each(['rice', 'soup'])('a second expiry on the replay of %s ends the session', async id => {
+    const batch = await startBatch();
+    batch.adapter.mockImplementation(async config => {
+        if (config.url === '/posts/' + id) throw axiosError(401, { code: 'T002' }, config);
+        if (config.url === refreshPath) throw new Error('Unexpected second refresh');
+        return { config, status: 200, headers: {}, data: { path: config.url } };
+    });
+    batch.succeedRefresh(renewedHeaders);
+    const results = await batch.outcomes;
+    const index = batch.paths.indexOf('/posts/' + id);
+    expect(results[index]).toMatchObject({ status: 'rejected', reason: { response: { status: 401 } } });
+    expect(batch.adapter.mock.calls.filter(([config]) => config.url === refreshPath)).toHaveLength(1);
+    expect(batch.adapter.mock.calls.filter(([config]) => config.url === '/posts/' + id)).toHaveLength(2);
+    expect(batch.location.href).toBe('/login');
+    expect(batch.localStorage.getItem('accessToken')).toBeNull();
 });
