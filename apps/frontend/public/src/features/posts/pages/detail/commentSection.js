@@ -251,6 +251,14 @@ function cancelCommentEdit(commentLi, originalContent) {
     commentContentDiv.textContent = originalContent;
 }
 
+// The list read and the POST response can deliver the same root in either order.
+export function insertRootComment(list, comment, { newest = false } = {}) {
+    if (Array.from(list.children).some(row => row.dataset.commentId === String(comment.commentId))) return;
+    const row = renderComment(comment);
+    if (newest) list.prepend(row);
+    else list.append(row);
+}
+
 export function setupCommentForm(postId) {
     const commentInput = document.getElementById('comment-input');
     const commentSubmitBtn = document.getElementById('comment-submit-btn');
@@ -272,9 +280,7 @@ export function setupCommentForm(postId) {
         try {
             const newComment = await createComment(postId, content);
 
-            const commentElement = renderComment(newComment);
-
-            document.getElementById('comment-list').prepend(commentElement);
+            insertRootComment(document.getElementById('comment-list'), newComment, { newest: true });
             document.getElementById('comment-status').textContent = '';
             //입력창 비우기
             commentInput.value = '';

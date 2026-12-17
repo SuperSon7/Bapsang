@@ -71,3 +71,14 @@ test.each([{ items: [] }, { items: [comment(7)] }])('retry preserves an already 
     expect(ui.status.textContent).toBe('');
     expect(ui.more.hidden).toBe(true);
 });
+
+test('a hidden more button cannot fetch after the empty terminal page', async () => {
+    const getComments = jest.fn().mockResolvedValue(page());
+    const ui = comments(getComments);
+    ui.start();
+    await settle();
+    ui.more.click();
+    await settle();
+    expect(getComments).toHaveBeenCalledTimes(1);
+    expect(ui.status.textContent).toBe('첫 댓글을 남겨보세요.');
+});

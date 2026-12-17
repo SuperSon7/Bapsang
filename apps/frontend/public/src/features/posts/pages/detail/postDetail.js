@@ -1,8 +1,9 @@
+import { createPager } from '/src/shared/utils/cursorPaging.js';
 import { normalizeApiError } from '/src/core/api/apiError.js';
 import { renderPost, setupPostActionListeners } from '/src/features/posts/pages/detail/post.js'
 import { getPost, getPosts} from "/src/features/posts/api/postApi.js";
 import { createComment, getComments } from "/src/features/comments/api/commentsApi.js";
-import { handleCommentClick, renderComment, setupCommentForm } from "/src/features/posts/pages/detail/commentSection.js";
+import { handleCommentClick, insertRootComment, setupCommentForm } from "/src/features/posts/pages/detail/commentSection.js";
 import { like } from "/src/features/posts/api/interactionApi.js";
 import { requireLogin } from '/src/features/auth/protectedAction.js';
 document.addEventListener("DOMContentLoaded", function (){
@@ -149,38 +150,29 @@ function setupCommentPaging(postId, initialPage) {
     const list = document.getElementById('comment-list');
     const button = document.getElementById('comment-more');
     const status = document.getElementById('comment-status');
-    let cursor;
-    let busy = false;
-    const append = page => {
-        if (page.hasMore && (!page.nextCursor?.id || !page.nextCursor?.createdAt
-            || (page.nextCursor.id === cursor?.id && page.nextCursor.createdAt === cursor?.createdAt))) {
-            throw new Error('Invalid or repeated comment cursor');
-        }
-        for (const comment of page.items) {
-            if (Array.from(list.children).some(row => row.dataset.commentId === String(comment.commentId))) continue;
-            const element = renderComment(comment);
-            list.append(element);
-        }
-        cursor = page.nextCursor;
-        button.hidden = !page.hasMore;
-        button.textContent = '댓글 더보기';
-        status.textContent = list.children.length ? '' : '첫 댓글을 남겨보세요.';
+    const pager = createPager();
+    const append = items => {
+        for (const comment of items) insertRootComment(list, comment);
     };
-    const load = async () => {
-        if (busy) return;
-        busy = true;
+    const load = async (page, options) => {
+        if (!pager.begin(options)) return;
         button.disabled = true;
         status.textContent = '댓글을 불러오는 중이에요…';
-        try { append(await getComments(postId, cursor?.id, cursor?.createdAt, 20)); }
-        catch {
+        try {
+            const response = page ?? await getComments(postId, pager.cursor?.id, pager.cursor?.createdAt, 20);
+            pager.accept(response, append);
+            button.hidden = pager.state === 'done';
+            button.textContent = '댓글 더보기';
+            status.textContent = list.children.length ? '' : '첫 댓글을 남겨보세요.';
+        } catch {
+            pager.fail();
             status.textContent = '댓글을 불러오지 못했어요. 다시 시도해 주세요.';
             button.textContent = '댓글 다시 불러오기';
             button.hidden = false;
-        } finally { busy = false; button.disabled = false; }
+        } finally { button.disabled = false; }
     };
-    button.addEventListener('click', load);
-    if (initialPage) append(initialPage);
-    else load();
+    button.addEventListener('click', () => load(undefined, { retry: true }));
+    load(initialPage);
 }
 
 initPage();

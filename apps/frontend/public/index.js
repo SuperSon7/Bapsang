@@ -1,3 +1,4 @@
+import { createPager } from '/src/shared/utils/cursorPaging.js';
 import { getPosts } from "/src/features/posts/api/postApi.js";
 
 // Constants
@@ -8,15 +9,9 @@ const PAGE_SIZE = 20;
 const DEFAULT_AVATAR = '/assets/images/user.png';
 
 // State
-let isLoading = false;
-let hasMore = true;
-let loadFailed = false;
+const pager = createPager();
 let modalOpener;
 const seenPostIds = new Set();
-let currentCursor = {
-    id: undefined,
-    createdAt: undefined
-};
 
 // DOM Elements
 const postGridContainer = document.querySelector('.post-grid-container');
@@ -29,9 +24,9 @@ const modalBackdrop = modal.querySelector('.modal-backdrop');
 const feedStatus = document.getElementById('feed-status');
 const retryButton = document.getElementById('feed-retry');
 const moreButton = document.getElementById('feed-more');
-moreButton.addEventListener('click', loadNextPage);
+moreButton.addEventListener('click', () => loadNextPage());
 const emptyAction = document.getElementById('empty-action');
-retryButton.addEventListener('click', () => { loadFailed = false; loadNextPage(); });
+retryButton.addEventListener('click', () => loadNextPage({ retry: true }));
 
 /**
  * 게시글 DOM 요소를 생성합니다
@@ -199,13 +194,20 @@ function showError(message) {
     retryButton.hidden = false;
 }
 
+function appendPosts(posts) {
+    for (const post of posts) {
+        if (seenPostIds.has(post.postId)) continue;
+        postGridContainer.appendChild(createPostElement(post));
+        seenPostIds.add(post.postId);
+    }
+    lucide.createIcons();
+}
+
 /**
  * 다음 페이지를 불러오는 함수
  */
-async function loadNextPage() {
-    if (isLoading || !hasMore || loadFailed) return;
-
-    isLoading = true;
+async function loadNextPage(options) {
+    if (!pager.begin(options)) return;
     showLoading();
     retryButton.hidden = true;
     moreButton.hidden = true;
@@ -213,43 +215,21 @@ async function loadNextPage() {
     postGridContainer.setAttribute('aria-busy', 'true');
 
     try {
-        const response = await getPosts(currentCursor.id, currentCursor.createdAt, PAGE_SIZE);
-        const newPosts = response.items;
-        if (response.hasMore && (!response.nextCursor?.id || !response.nextCursor?.createdAt
-            || (response.nextCursor.id === currentCursor.id && response.nextCursor.createdAt === currentCursor.createdAt))) {
-            throw new Error('Invalid or repeated feed cursor');
-        }
-
-        newPosts.forEach(post => {
-            if (seenPostIds.has(post.postId)) return;
-            const postElement = createPostElement(post);
-            postGridContainer.appendChild(postElement);
-            seenPostIds.add(post.postId);
-        });
-
-        // Lucide 아이콘 렌더링
-        lucide.createIcons();
-
-        hasMore = response.hasMore;
-
-        if (hasMore) {
-            currentCursor.id = response.nextCursor.id;
-            currentCursor.createdAt = response.nextCursor.createdAt;
-        }
-
-        updateScrollState(!hasMore);
+        const response = await getPosts(pager.cursor?.id, pager.cursor?.createdAt, PAGE_SIZE);
+        pager.accept(response, appendPosts);
+        const done = pager.state === 'done';
+        updateScrollState(done);
         const isEmpty = !postGridContainer.children.length;
         feedStatus.textContent = isEmpty ? '아직 기록된 레시피가 없어요. 첫 이야기를 남겨보세요.' : '';
         emptyAction.hidden = !isEmpty;
-        endMessage.style.display = !isEmpty && !hasMore ? 'block' : 'none';
+        endMessage.style.display = !isEmpty && done ? 'block' : 'none';
     } catch (error) {
-        loadFailed = true;
+        pager.fail();
         showError("게시글을 불러오는데 실패했습니다. 다시 시도해주세요.");
         console.error("다음 페이지 로딩 실패: ", error);
     } finally {
-        isLoading = false;
         hideLoading();
-        moreButton.hidden = !hasMore || loadFailed;
+        moreButton.hidden = pager.state !== 'idle';
         postGridContainer.setAttribute('aria-busy', 'false');
     }
 }
@@ -259,7 +239,7 @@ async function loadNextPage() {
  * @param {number} ratio - 0에서 1 사이의 가시성 비율
  */
 function updateTriggerProgress(ratio) {
-    if (scrollTrigger && !isLoading) {
+    if (scrollTrigger && pager.state !== 'loading') {
         const rotation = ratio * 360;
         scrollTrigger.style.setProperty('--scroll-progress', rotation + 'deg');
     }
@@ -286,7 +266,7 @@ function createObserver() {
 
         updateTriggerProgress(entry.intersectionRatio);
 
-        if (entry.isIntersecting && entry.intersectionRatio >= SCROLL_THRESHOLD && !isLoading) {
+        if (entry.isIntersecting && entry.intersectionRatio >= SCROLL_THRESHOLD) {
             loadNextPage();
         }
     };

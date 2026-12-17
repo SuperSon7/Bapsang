@@ -9,20 +9,33 @@ const assert = require('node:assert/strict');
         const errors = []; page.on('pageerror', e => errors.push(e.message));
         const raw = '2026-12-01T12:00:00.123456';
         const item = { postId: '1', title: '커서 검증', createdAt: raw, author: { nickname: '테스트' }, stats: { likeCount: 0, commentCount: 0, viewCount: 0 }, contentDetail: { content: '검증용 본문' } };
-        let failFeed = true, failComments = true;
+        // Keep the #62 page boundary reproducible without importing the offline mockup.
+        const feedTime = '2026-12-01T00:00:00.000000';
+        const previous = Array.from({ length: 20 }, (_, i) => ({
+            ...item, postId: 'post-' + String(22 - i).padStart(3, '0'),
+            createdAt: i === 19 ? feedTime : raw,
+        }));
+        const boundary = previous.at(-1);
+        let feedReads = 0, failFeed = true, failComments = true;
         await page.route('**/api/v1/posts?*', route => {
             const url = new URL(route.request().url());
-            if (!url.searchParams.has('cursorId')) return route.fulfill({ json: { items: [item], hasMore: true, nextCursor: { id: '1', createdAt: raw } } });
-            assert.equal(url.searchParams.get('cursorId'), '1');
-            assert.equal(url.searchParams.get('cursorCreatedAt'), raw);
+            feedReads++;
+            if (!url.searchParams.has('cursorId')) return route.fulfill({ json: {
+                items: previous, hasMore: true, nextCursor: { id: boundary.postId, createdAt: feedTime },
+            } });
+            assert.equal(url.searchParams.get('cursorId'), 'post-003');
+            assert.equal(url.searchParams.get('cursorCreatedAt'), feedTime);
             if (failFeed) { failFeed = false; return route.fulfill({ status: 500, json: {} }); }
-            return route.fulfill({ json: { items: [item, { ...item, postId: '2' }], hasMore: false } });
+            return route.fulfill({ json: { items: [boundary, { ...boundary, postId: 'post-002' }], hasMore: false } });
         });
         await page.goto(process.env.UI_BASE || 'http://localhost:3388');
         await page.locator('#feed-more').waitFor({ state: 'visible' });
-        await page.locator('#feed-more').click();
+        await page.locator('#feed-more').evaluate(button => { button.click(); button.click(); });
         await page.locator('#feed-retry').click();
-        await page.waitForFunction(() => document.querySelectorAll('.post-card').length === 2);
+        await page.waitForFunction(() => document.querySelectorAll('.post-card').length === 21);
+        assert.equal(feedReads, 3);
+        assert.deepEqual(await page.locator('.post-card-inner').evaluateAll(cards =>
+            cards.map(card => card.dataset.postId)), [...previous.map(post => post.postId), 'post-002']);
         assert.equal(await page.locator('#feed-more').isVisible(), false);
         const comment = id => ({ commentId: id, content: `댓글 ${id}`, author: { nickname: '테스트' }, createdAt: raw, replies: [] });
         await page.route('**/api/v1/posts/1', route => route.fulfill({ json: item }));
@@ -63,35 +76,47 @@ const assert = require('node:assert/strict');
             assert.equal(await page.locator('[data-comment-id="leaf"] > .comment-actions').isVisible(), true);
         }
         assert.deepEqual(errors, []);
-        for (const scenario of ['retry', 'delayed-empty']) {
+        for (const scenario of ['retry', 'delayed-empty', 'retry-before-post-response']) {
             const creation = await browser.newPage();
             await creation.addInitScript(() => {
                 localStorage.setItem('accessToken', 'test-only');
                 localStorage.setItem('currentUser', JSON.stringify({ nickname: 'owner' }));
             });
             const created = { ...comment('new'), author: { nickname: 'owner' } };
-            let reads = 0, release;
+            let reads = 0, release, releasePost;
+            const postResponse = new Promise(resolve => { releasePost = resolve; });
             const heldRead = new Promise(resolve => { release = resolve; });
             await creation.route('**/api/v1/posts/1', route => route.fulfill({ json: item }));
             await creation.route('**/api/v1/posts/1/comments*', async route => {
-                if (route.request().method() === 'POST') return route.fulfill({ json: created });
+                if (route.request().method() === 'POST') {
+                    if (scenario === 'retry-before-post-response') await postResponse;
+                    return route.fulfill({ json: created });
+                }
                 reads++;
-                if (reads === 1 && scenario === 'retry') return route.fulfill({ status: 500, json: {} });
+                if (reads === 1 && scenario !== 'delayed-empty') return route.fulfill({ status: 500, json: {} });
                 if (scenario === 'delayed-empty') await heldRead;
-                return route.fulfill({ json: { items: scenario === 'retry' ? [created, comment('old')] : [], hasMore: false } });
+                return route.fulfill({ json: { items: scenario === 'delayed-empty' ? [] : [created, comment('old')], hasMore: false } });
             });
             await creation.goto(`${process.env.UI_BASE || 'http://localhost:3388'}/post/1`);
-            if (scenario === 'retry') await creation.getByRole('button', { name: '댓글 다시 불러오기' }).waitFor();
+            if (scenario !== 'delayed-empty') await creation.getByRole('button', { name: '댓글 다시 불러오기' }).waitFor();
             else await creation.waitForFunction(() => document.getElementById('comment-more').disabled);
             await creation.locator('#comment-input').fill('new comment');
+            const posting = creation.waitForRequest(req => req.method() === 'POST' && req.url().includes('/comments'));
             await creation.locator('#comment-submit-btn').click();
-            await creation.locator('#comment-list > [data-comment-id="new"]').waitFor();
+            await posting;
+            if (scenario === 'retry-before-post-response') {
+                await creation.locator('#comment-more').click();
+                await creation.locator('#comment-list > [data-comment-id="old"]').waitFor();
+                releasePost();
+            }
+            await creation.waitForFunction(() => document.getElementById('comment-input').value === '');
             if (scenario === 'retry') await creation.locator('#comment-more').click();
-            else release();
+            if (scenario === 'delayed-empty') release();
             await creation.waitForFunction(() => !document.getElementById('comment-more').disabled);
             assert.equal(await creation.locator('#comment-list > [data-comment-id="new"]').count(), 1);
             assert.equal(await creation.locator('#comment-status').textContent(), '');
-            assert.equal(await creation.locator('#comment-list > li').count(), scenario === 'retry' ? 2 : 1);
+            assert.deepEqual(await creation.locator('#comment-list > li').evaluateAll(rows => rows.map(row => row.dataset.commentId)),
+                scenario === 'delayed-empty' ? ['new'] : ['new', 'old']);
             await creation.close();
         }
         console.log('PASS: feed/comment retry preserves rows, raw microsecond cursors forwarded, duplicate roots suppressed, null author and nested replies render');
