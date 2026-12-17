@@ -37,6 +37,5 @@ export function renderImagePreview(file, previewImgElement, defaultSrc) {
  * */
 export function isFileSizeValid(file, maxSizeInMB) {
     const maxSizeInBytes = maxSizeInMB * 1024 * 1024;
-    console.log('maxSizeInMB', maxSizeInMB, maxSizeInBytes, file.size);
     return file.size <= maxSizeInBytes;
 }
