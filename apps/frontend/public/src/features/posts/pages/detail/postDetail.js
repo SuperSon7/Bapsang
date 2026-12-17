@@ -1,9 +1,10 @@
+import { renderCommentPage } from '/src/features/comments/commentRenderer.js';
 import { createPager } from '/src/shared/utils/cursorPaging.js';
 import { normalizeApiError } from '/src/core/api/apiError.js';
 import { renderPost, setupPostActionListeners } from '/src/features/posts/pages/detail/post.js'
 import { getPost, getPosts} from "/src/features/posts/api/postApi.js";
 import { createComment, getComments } from "/src/features/comments/api/commentsApi.js";
-import { handleCommentClick, insertRootComment, setupCommentForm } from "/src/features/posts/pages/detail/commentSection.js";
+import { handleCommentClick, getCommentView, setupCommentForm } from "/src/features/posts/pages/detail/commentSection.js";
 import { like } from "/src/features/posts/api/interactionApi.js";
 import { requireLogin } from '/src/features/auth/protectedAction.js';
 document.addEventListener("DOMContentLoaded", function (){
@@ -152,7 +153,7 @@ function setupCommentPaging(postId, initialPage) {
     const status = document.getElementById('comment-status');
     const pager = createPager();
     const append = items => {
-        for (const comment of items) insertRootComment(list, comment);
+        renderCommentPage(list, status, items, getCommentView());
     };
     const load = async (page, options) => {
         if (!pager.begin(options)) return;
@@ -163,7 +164,6 @@ function setupCommentPaging(postId, initialPage) {
             pager.accept(response, append);
             button.hidden = pager.state === 'done';
             button.textContent = '댓글 더보기';
-            status.textContent = list.children.length ? '' : '첫 댓글을 남겨보세요.';
         } catch {
             pager.fail();
             status.textContent = '댓글을 불러오지 못했어요. 다시 시도해 주세요.';

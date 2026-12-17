@@ -1,0 +1,57 @@
+{
+  "root": {
+    "commentId": "comment-022",
+    "parentId": null,
+    "content": "들깨는 언제 넣으셨어요?",
+    "commentGroup": "comment-022",
+    "createdAt": "2026-12-01T09:22:00.123456",
+    "depth": 0,
+    "author": {
+      "nickname": "누룽지언니",
+      "authorProfileImageUrl": null
+    },
+    "status": "ACTIVE",
+    "replies": [
+      {
+        "commentId": "reply-001",
+        "parentId": "comment-022",
+        "content": "불을 끈 뒤에 넣었어요.",
+        "commentGroup": "comment-022",
+        "createdAt": "2026-12-01T09:23:00.000000",
+        "depth": 1,
+        "author": {
+          "nickname": "떡국집막내",
+          "authorProfileImageUrl": null
+        },
+        "status": "ACTIVE",
+        "replies": [
+          {
+            "commentId": "reply-002",
+            "parentId": "reply-001",
+            "content": "그렇게 하니 향이 남네요!",
+            "commentGroup": "comment-022",
+            "createdAt": "2026-12-01T09:24:00.000000",
+            "depth": 2,
+            "author": {
+              "nickname": "누룽지언니",
+              "authorProfileImageUrl": null
+            },
+            "status": "ACTIVE",
+            "replies": [],
+            "hasMore": false,
+            "replyCount": 0
+          }
+        ],
+        "hasMore": false,
+        "replyCount": 0
+      }
+    ],
+    "hasMore": false,
+    "replyCount": 2
+  },
+  "empty": {
+    "items": [],
+    "nextCursor": null,
+    "hasMore": false
+  }
+}

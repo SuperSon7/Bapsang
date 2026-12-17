@@ -1,55 +1,10 @@
+import { insertRootComment } from '/src/features/comments/commentRenderer.js';
 import {createComment, deleteComment, updateComment} from "/src/features/comments/api/commentsApi.js";
 import {getComments} from "/src/features/comments/api/commentsApi.js";
 import { requireLogin, restoreCommentDraft } from '/src/features/auth/protectedAction.js';
 
-/**
- * 템플릿을 이용해서 댓글을 랜더링하는 합수
- * @param comment 요청을 통해 가져온 comment 객체
- * */
-export function renderComment(comment) {
-
-    const currentUserNickname = window.authStore.getNickname();
-
-    const template= document.getElementById("comment-template");
-    // 템플릿 내부의 콘텐츠를 DeepCopy하는 코드
-    const clone = template.content.cloneNode(true);
-
-    const commentLi = clone.querySelector('li');
-    commentLi.dataset.commentId = comment.commentId;
-    const deleted = comment.status === 'DELETED' || !comment.author;
-    const nickname = deleted ? '삭제된 댓글' : comment.author.nickname;
-    commentLi.dataset.authorNickname = deleted ? '' : nickname;
-    commentLi.dataset.commentContent = comment.content;
-    clone.getElementById("author-nickname").textContent = nickname;
-    clone.getElementById("comment-content").textContent = deleted ? '삭제된 댓글입니다.' : comment.content;
-
-    // 댓글 작성자 프로필 이미지 설정
-    const commentAuthorImg = clone.querySelector('.comment-author img');
-    if (commentAuthorImg && comment.author?.authorProfileImageUrl) {
-        commentAuthorImg.src = comment.author.authorProfileImageUrl;
-    }
-
-    const commentDate = clone.querySelector('.comment-date');
-    // 시간까지
-    commentDate.textContent = new Date(comment.createdAt).toLocaleString();
-    commentDate.dateTime = comment.createdAt;
-
-    //댓글 작성자 권한 확인(수정/삭제)
-    const actionMenu = clone.querySelector('.more-menu');
-
-    if (!deleted && currentUserNickname && comment.author.nickname === currentUserNickname) {
-
-        const editLi = document.createElement("li");
-        editLi.innerHTML = `<button type="button" class="edit-btn">수정</button>`;
-
-        const deleteLi = document.createElement("li");
-        deleteLi.innerHTML = `<button type="button" class="delete-btn">삭제</button>`
-
-        actionMenu.prepend(editLi, deleteLi);
-    }
-    if (deleted) clone.querySelector('.comment-actions').hidden = true;
-    for (const reply of comment.replies || []) clone.querySelector('.reply-list').appendChild(renderComment(reply));
-    return commentLi;
+export function getCommentView() {
+    return { template: document.getElementById('comment-template'), viewerNickname: window.authStore.getNickname() };
 }
 
 /**
@@ -257,14 +212,6 @@ function cancelCommentEdit(commentLi, originalContent) {
     commentContentDiv.textContent = originalContent;
 }
 
-// The list read and the POST response can deliver the same root in either order.
-export function insertRootComment(list, comment, { newest = false } = {}) {
-    if (Array.from(list.children).some(row => row.dataset.commentId === String(comment.commentId))) return;
-    const row = renderComment(comment);
-    if (newest) list.prepend(row);
-    else list.append(row);
-}
-
 export function setupCommentForm(postId) {
     const commentInput = document.getElementById('comment-input');
     const commentSubmitBtn = document.getElementById('comment-submit-btn');
@@ -286,7 +233,7 @@ export function setupCommentForm(postId) {
         try {
             const newComment = await createComment(postId, content);
 
-            insertRootComment(document.getElementById('comment-list'), newComment, { newest: true });
+            insertRootComment(document.getElementById('comment-list'), newComment, getCommentView(), { newest: true });
             document.getElementById('comment-status').textContent = '';
             //입력창 비우기
             commentInput.value = '';

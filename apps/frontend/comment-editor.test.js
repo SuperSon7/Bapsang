@@ -18,10 +18,11 @@ async function fixture() {
     const document = pageDocument();
     const authStore = { getNickname: () => '작성자' };
     const api = setup({ pathname: '/post/17', document, authStore });
-    const { renderComment, handleCommentClick } = await api.load('/src/features/posts/pages/detail/commentSection.js');
+    const { renderComment } = await api.load('/src/features/comments/commentRenderer.js');
+    const { getCommentView, handleCommentClick } = await api.load('/src/features/posts/pages/detail/commentSection.js');
     const comment = { author: { nickname: '작성자' }, createdAt: '2026-12-01T00:00:00' };
     const row = renderComment({ ...comment, commentId: 'parent', content: original,
-        replies: [{ ...comment, commentId: 'child', content: '답글' }] });
+        replies: [{ ...comment, commentId: 'child', content: '답글' }] }, getCommentView());
     const list = document.getElementById('comment-list');
     list.addEventListener('click', handleCommentClick);
     list.append(row);
