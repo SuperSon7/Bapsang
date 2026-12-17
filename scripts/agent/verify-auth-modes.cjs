@@ -55,6 +55,7 @@ async function check(browser, local) {
         await page.reload();
         await page.locator('#logged-in-view').waitFor();
         assert.equal(profiles, local ? 3 : 1);
+        if (!local) await page.evaluate(() => localStorage.removeItem('currentUser'));
         await page.goto(base + '/user/me');
         await page.waitForFunction(nickname => document.querySelector('#nickname')?.value === nickname, user.nickname);
         assert.equal(profiles, local ? 4 : 2);
