@@ -1,11 +1,14 @@
 import { normalizeApiError, loginReasonForError } from '/src/core/api/apiError.js';
 import { createKeycloakSession } from './keycloakSession.js';
 
-export const localAuthEnabled = Boolean(window.LOCAL_AUTH);
+import { localConfig, localAuthEnabled } from './authConfig.js';
+import { setUser, clearStoredAuth } from './authProfile.js';
+
+export { localAuthEnabled };
 export let authSession = null;
 let loginRedirectStarted = false;
 export const authReady = localAuthEnabled ? (async () => {
-    const config = window.LOCAL_AUTH;
+    const config = localConfig;
     if (location.origin !== config.origin) throw new Error('Local authentication origin mismatch');
     // Remove legacy residue before enabling the local path; never migrate tokens.
     for (const storage of [localStorage, sessionStorage]) {
@@ -26,7 +29,7 @@ export const authReady = localAuthEnabled ? (async () => {
             goToLogin(loginReasonForError(error, { restoringProfile: true }));
             return false;
         }
-        window.authStore?.setUser(await response.json());
+        setUser(await response.json());
     }
     return authenticated;
 })().catch(() => { authSession?.clear(); return false; }) : Promise.resolve(false);
@@ -39,7 +42,7 @@ export function goToLogin(reason = 'session') {
     if (loginRedirectStarted || authSession?.isLoggingOut()) return;
     loginRedirectStarted = true;
     authSession?.clear();
-    window.authStore?.clearAuth();
+    clearStoredAuth();
     const query = new URLSearchParams({ reason, redirect: location.pathname + location.search });
     location.replace(`/login?${query}`);
 }
