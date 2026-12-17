@@ -1,8 +1,8 @@
 import { normalizeApiError } from '/src/core/api/apiError.js';
 import { isAuthenticated } from '/src/features/auth/authSession.js';
 import { getPost, updatePost } from "/src/features/posts/api/postApi.js";
-import { imageValidationError, uploadImage } from "/src/shared/utils/uploadImage.js";
-import { renderImagePreview } from "/src/shared/utils/fileUtils.js";
+import { uploadImage } from "/src/shared/utils/uploadImage.js";
+import { mountPostPhoto } from '../postPhoto.js';
 import { showLoading, hideLoading, updateLoadingMessage } from "/src/shared/utils/loadingUtil.js";
 import { editorState } from '/src/features/posts/pages/editorState.js';
 const editor = editorState(document.getElementById('update-post-form'));
@@ -22,7 +22,9 @@ if (!postId) {
 }
 
 let currentPost = null;
-let isCurrentImageRemoved = false; // 기존 이미지 삭제 여부
+const photo = mountPostPhoto(document.getElementById('update-post-form'), error => {
+    alert(error.code === 'IMAGE_SIZE' ? '파일 크기는 ' + error.limitMiB + 'MB를 초과할 수 없습니다.' : error.message);
+});
 
 // 페이지 초기화
 async function initPage() {
@@ -39,63 +41,13 @@ async function initPage() {
         document.getElementById('title').value = currentPost.title;
         document.getElementById('content').value = currentPost.contentDetail.content;
 
-        // 기존 이미지가 있으면 표시
-        if (currentPost.contentDetail.postImageUrl) {
-            const currentImageSection = document.getElementById('current-image-section');
-            const currentImage = document.getElementById('current-image');
-
-            currentImage.src = currentPost.contentDetail.postImageUrl;
-            currentImageSection.style.display = 'block';
-        }
-
+        photo.showExisting(currentPost.contentDetail.postImageUrl);
     } catch (error) {
         if (window.LOCAL_AUTH && normalizeApiError(error).kind === 'auth') return;
         console.error('게시글 조회 실패:', error);
         editor.message('레시피를 불러오지 못했어요. 새로고침해 다시 시도해 주세요.');
     }
 }
-
-// 기존 이미지 삭제 버튼
-document.getElementById('remove-current-image')?.addEventListener('click', () => {
-    const currentImageSection = document.getElementById('current-image-section');
-    currentImageSection.style.display = 'none';
-    isCurrentImageRemoved = true;
-});
-
-// 새 이미지 선택
-const imageInput = document.getElementById('image');
-const newImagePreviewSection = document.getElementById('new-image-preview');
-const previewImage = document.getElementById('preview-image');
-
-function clearNewImage() {
-    imageInput.value = '';
-    renderImagePreview(null, previewImage, null);
-    newImagePreviewSection.style.display = 'none';
-    if (!isCurrentImageRemoved && currentPost?.contentDetail?.postImageUrl) {
-        document.getElementById('current-image-section').style.display = 'block';
-    }
-}
-
-imageInput.addEventListener('change', () => {
-    const file = imageInput.files[0];
-    if (!file) {
-        clearNewImage();
-        return;
-    }
-
-    const invalid = imageValidationError(file, 'POST_IMAGE');
-    if (invalid) {
-        clearNewImage();
-        alert(invalid.code === 'IMAGE_SIZE' ? '파일 크기는 ' + invalid.limitMiB + 'MB를 초과할 수 없습니다.' : invalid.message);
-        return;
-    }
-
-    renderImagePreview(file, previewImage, null);
-    newImagePreviewSection.style.display = 'block';
-    document.getElementById('current-image-section').style.display = 'none';
-});
-
-document.getElementById('remove-new-image')?.addEventListener('click', clearNewImage);
 
 // 취소 버튼
 document.getElementById('cancel-btn').addEventListener('click', () => {
@@ -130,7 +82,7 @@ document.getElementById('update-post-form').addEventListener('submit', async (ev
         let postImageKey = null;
 
         // 이미지 처리 로직
-        const newImageFile = imageInput.files[0];
+        const newImageFile = photo.file;
         if (newImageFile) {
             // 새 이미지를 업로드하는 경우
             try {
@@ -144,23 +96,8 @@ document.getElementById('update-post-form').addEventListener('submit', async (ev
                 editor.message(error.stage === 'validate' ? error.message : '사진 업로드에 실패했어요. 입력은 보존되어 있어요. 다시 시도해 주세요.');
                 return;
             }
-        } else if (!isCurrentImageRemoved && currentPost.contentDetail.postImageUrl) {
-            // 기존 이미지를 유지하는 경우
-            // URL에서 키를 추출하거나, 서버가 undefined/null을 받으면 기존 이미지를 유지하도록 처리
-            // 일반적으로 서버는 undefined를 받으면 기존 이미지를 유지함
-            // URL에서 키 추출 시도
-            const imageUrl = currentPost.contentDetail.postImageUrl;
-            // URL에서 마지막 경로를 키로 사용 (예: https://.../bucket/key -> key)
-            const urlParts = imageUrl.split('/');
-            const possibleKey = urlParts[urlParts.length - 1];
-            // URL 형식에 따라 키 추출이 가능할 수 있음
-            // 서버가 처리할 수 있도록 undefined 전송 (일부 서버는 undefined를 기존 유지로 처리)
-            postImageKey = undefined; // 서버에서 undefined를 받으면 기존 이미지 유지
         }
-        // else: 이미지가 없는 경우 (기존 이미지 삭제 or 원래 없음) -> postImageKey = null
 
-        // 게시글 수정 API 호출
-        // postImageKey가 undefined인 경우 서버에서 기존 이미지를 유지하도록 처리
         updateLoadingMessage('게시글 수정 중...');
         editor.message('레시피를 저장하는 중이에요…');
         const updatedPost = await updatePost(postId, title, content, postImageKey ?? undefined);
