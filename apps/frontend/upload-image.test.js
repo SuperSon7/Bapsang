@@ -66,3 +66,12 @@ test.each([[403, 'forbidden'], [null, 'network']])('PUT failure %s carries its o
     else f.fetch.mockRejectedValueOnce(new TypeError('unavailable'));
     await expect(f.upload('PROFILE')).rejects.toMatchObject({ stage: 'upload', status, kind });
 });
+
+test.each(['image/jpeg', 'image/jpg', 'image/webp'])('preserves the declared %s type on both requests', async type => {
+    const f = await fixture();
+    const file = { name: 'meal', type, size: 10 };
+    f.adapter.mockImplementationOnce(presign(signed));
+    await expect(f.upload('POST_IMAGE', file)).resolves.toBe(signed.objectKey);
+    expect(JSON.parse(f.adapter.mock.calls[0][0].data).contentType).toBe(type);
+    expect(f.fetch.mock.calls[0][1].headers).toEqual({ 'Content-Type': type });
+});
