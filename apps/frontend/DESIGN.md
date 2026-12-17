@@ -1,5 +1,32 @@
 # DESIGN.md — Bapsang 프론트엔드 디자인 기준
 
+## 페이지별 CSS 로드 순서 (#73)
+
+정적 HTML의 첫 stylesheet가 공통 스타일을, 두 번째가 화면 스타일을 불러온다. 공개 프로필은 첫 파일만 사용한다. 아래 순서는 브라우저가 중첩된 `@import`를 펼쳐 적용하는 순서다. 파일 경로는 `apps/frontend/public` 기준이다.
+
+| 화면 | HTML의 stylesheet 순서 | 적용 순서 |
+|---|---|---|
+| 피드, 밥상뒤집기 목록 | `/styles/common.css` → `/styles/pages/{index,ruined}.css` | global → header → footer → 화면 → 로그인 안내 |
+| 글 상세, 밥상뒤집기 상세, 로그인, 가입, 내 프로필, 비밀번호 | `/styles/common.css` → `/styles/pages/각 화면.css` | global → header → footer → 화면 → toast → 로그인 안내 |
+| 글 작성·수정 | `/styles/editor-common.css` → `/styles/pages/{create-post,update-post}.css` | editorState → global → header → footer → 화면 → toast → 로그인 안내 |
+| 랜딩 | `/styles/landing-base.css` → `/landing.css` | Google Fonts → global → footer → 랜딩 |
+| 공개 프로필 | `/global.css` | global |
+
+- 편집기 상태 규칙은 공통 버튼과 선택자가 겹친다. 작성·수정 페이지만 `editorState.css`를 먼저 읽고 이어서 `common.css`를 사용한다.
+- 로그인 안내의 `protectedAction.css`는 이전에 JS가 마지막에 추가하던 위치를 유지한다. 안내·확인 모달과 토스트는 동작할 때 DOM에 나타난다. 피드 미리보기는 `index.css`가 담당한다.
+- 랜딩은 기존 Google Fonts 주소와 두 개의 `preconnect`(googleapis, gstatic)를 유지한다. 공개 프로필에는 헤더·푸터를 추가하지 않는다. 기존 화면에서 읽지 않던 sidebar·layout 스타일도 공통 파일에 넣지 않는다.
+- `stylesheets.test.js`가 12개 템플릿의 링크 수와 위 순서를 검사한다. 4절의 토큰 교체 계획과 당시 랜딩 구조는 #8 시점의 기록이다.
+
+화면 비교는 같은 Edge에서 기준·수정본 Express 서버를 서로 다른 포트로 띄운 뒤 저장소 루트에서 실행한다. `UI_BASE`는 수정본, `UI_BASELINE`은 기준 서버 주소다. `PLAYWRIGHT_MODULE`로 로컬 Playwright 경로를 지정할 수 있다.
+
+```powershell
+$env:UI_BASE = 'http://localhost:3388'
+$env:UI_BASELINE = 'http://localhost:3389'
+node scripts/agent/verify-styles.cjs
+```
+
+`STYLE_CAPTURES`를 지정하면 그 폴더의 `baseline/`과 `candidate/`에 PNG가 남는다. 두 서버는 같은 합성 응답·시간·글꼴 로딩 조건으로 비교한다. 일반 모션 및 1279/1280px 경계는 `verify-landing.cjs`와 `verify-feed.cjs`에서 확인한다.
+
 ## #38 접근성 보완 토큰
 - `--action-color: #9A3412`: 흰 글자의 실제 행동 버튼. 흰색 대비 7.31:1.
 - `--error-text: #B91C1C`: 흰 배경 오류 문구. 흰색 대비 6.47:1.
@@ -22,7 +49,7 @@
 ## 3. 토큰 (확정, `public/global.css`의 `:root`)
 
 > #8에서 확정했다. 새 코드와 화면 교체 작업은 이 절의 토큰만 쓴다. 하드코딩 값을 토큰으로 바꾸는 기준은 4절이다.
-> `landing.html`은 아직 `global.css`를 불러오지 않는다. 랜딩은 `landing.css`의 자체 `:root`를 쓰며, 통합은 3-4에서 한다(4-6).
+> 현재 랜딩은 `landing-base.css`에서 `global.css`를 읽는다. 최초 토큰 조사 결과는 4-6에 남겨 두었다.
 
 ### 3-1. 색
 | 토큰 | 값 | 용도 |
