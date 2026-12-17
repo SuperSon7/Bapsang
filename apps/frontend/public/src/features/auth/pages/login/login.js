@@ -1,3 +1,4 @@
+import { safeReturnPath } from '../../returnPath.js';
 import { login } from "/src/features/auth/api/authApi.js";
 import { getUser } from "/src/features/user/api/userApi.js";
 
@@ -62,8 +63,7 @@ document.getElementById('login-form').addEventListener('submit', async (event) =
         // 7. 리다이렉트 처리
         // URL의 redirect 파라미터가 있으면 해당 페이지로, 없으면 메인 페이지로 이동
         const urlParams = new URLSearchParams(window.location.search);
-        const redirectPath = urlParams.get('redirect') || '/index';
-        window.location.href = redirectPath;
+        window.location.href = safeReturnPath(urlParams.get('redirect'), window.location.origin);
 
     } catch (error) {
         console.error('로그인 실패:', error);
