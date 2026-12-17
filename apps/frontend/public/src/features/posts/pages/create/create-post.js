@@ -1,32 +1,11 @@
 import { normalizeApiError } from '/src/core/api/apiError.js';
 import { creatPost } from "/src/features/posts/api/postApi.js";
-import { imageValidationError, uploadImage } from "/src/shared/utils/uploadImage.js";
-import { renderImagePreview } from "/src/shared/utils/fileUtils.js";
+import { uploadImage } from "/src/shared/utils/uploadImage.js";
+import { mountPostPhoto } from '../postPhoto.js';
 import { showLoading, hideLoading, updateLoadingMessage } from "/src/shared/utils/loadingUtil.js";
 import { editorState } from '/src/features/posts/pages/editorState.js';
 const editor = editorState(document.getElementById('post-form'));
-const imageInput = document.getElementById('image-input');
-const imagePreview = document.getElementById('image-preview');
-const defaultImage = imagePreview.getAttribute('src');
-
-imageInput.addEventListener('change', (event) => {
-    const file = event.target.files[0];
-
-    if(!file) {
-        renderImagePreview(null, imagePreview, defaultImage);
-        return;
-    }
-
-    const invalid = imageValidationError(file, 'POST_IMAGE');
-    if (invalid) {
-        imageInput.value = '';
-        window.toast.warning(invalid.message);
-        renderImagePreview(null, imagePreview, defaultImage);
-        return;
-    }
-    console.log("이미지 미리보기 시작")
-    renderImagePreview(file, imagePreview, defaultImage);
-});
+const photo = mountPostPhoto(document.getElementById('post-form'), error => window.toast.warning(error.message));
 
 // 클릭 이벤트 리스너 추가
 // Promise의 반환기다리는 await 쓰려면 async 필수임
@@ -46,7 +25,7 @@ document.getElementById('post-form').addEventListener('submit', async (event) =>
         const content = document.getElementById('content').value;
         //TODO S3 연동해야함+이미지 처리로직
         //입력으로 받은 이미지파일
-        const imageFile = document.getElementById('image-input').files[0];
+        const imageFile = photo.file;
         let postImageKey = null;
         if (imageFile) {
             try {
