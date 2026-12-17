@@ -128,3 +128,23 @@ test.each(['rice', 'soup'])('a second expiry on the replay of %s ends the sessio
     expect(batch.location.href).toBe('/login');
     expect(batch.localStorage.getItem('accessToken')).toBeNull();
 });
+
+test('a late expiry from the original token reuses the completed refresh', async () => {
+    const { load, adapter } = setup({ initialToken: 'fixture-old' });
+    const { getPost } = await load('/src/features/posts/api/postApi.js');
+    let release;
+    const late = new Promise(resolve => { release = resolve; });
+    adapter.mockImplementation(async config => {
+        if (config.url === refreshPath) return { config, status: 200, headers: renewedHeaders };
+        if (config.headers.get('Authorization') === 'Bearer fixture-old') {
+            if (config.url === '/posts/late') await late;
+            throw axiosError(401, { code: 'T002' }, config);
+        }
+        return { config, status: 200, headers: {}, data: config.url };
+    });
+    const delayed = getPost('late');
+    await expect(getPost('first')).resolves.toBe('/posts/first');
+    release();
+    await expect(delayed).resolves.toBe('/posts/late');
+    expect(adapter.mock.calls.filter(([config]) => config.url === refreshPath)).toHaveLength(1);
+});
