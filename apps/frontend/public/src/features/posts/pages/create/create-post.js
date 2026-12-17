@@ -7,24 +7,25 @@ import { editorState } from '/src/features/posts/pages/editorState.js';
 const editor = editorState(document.getElementById('post-form'));
 const imageInput = document.getElementById('image-input');
 const imagePreview = document.getElementById('image-preview');
-const DEFAULT_AVATAR_IMAGE = 'assets/user.png'
+const defaultImage = imagePreview.getAttribute('src');
 
 imageInput.addEventListener('change', (event) => {
     const file = event.target.files[0];
 
     if(!file) {
-        renderImagePreview(null, imagePreview, DEFAULT_AVATAR_IMAGE);
+        renderImagePreview(null, imagePreview, defaultImage);
         return;
     }
 
     const invalid = imageValidationError(file, 'POST_IMAGE');
     if (invalid) {
+        imageInput.value = '';
         window.toast.warning(invalid.message);
-        renderImagePreview(null, imagePreview, DEFAULT_AVATAR_IMAGE);
+        renderImagePreview(null, imagePreview, defaultImage);
         return;
     }
     console.log("이미지 미리보기 시작")
-    renderImagePreview(file, imagePreview, DEFAULT_AVATAR_IMAGE);
+    renderImagePreview(file, imagePreview, defaultImage);
 });
 
 // 클릭 이벤트 리스너 추가

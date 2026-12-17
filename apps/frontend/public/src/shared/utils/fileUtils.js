@@ -1,3 +1,5 @@
+const pendingPreviews = new WeakMap();
+
 
 /**
  * File 객체를 읽어 <img> 태그에 미리보기를 렌더링
@@ -11,8 +13,10 @@ export function renderImagePreview(file, previewImgElement, defaultSrc) {
 
     if (file) {
         const reader = new FileReader();
-        //파일 읽기가 완료되었을 때 실행될 콜백 함수
+        pendingPreviews.set(previewImgElement, reader);
         reader.onload = (event) => {
+            if (pendingPreviews.get(previewImgElement) !== reader) return;
+            pendingPreviews.delete(previewImgElement);
             previewImgElement.src = event.target.result;
             // 사용자 이미지가 선택되면 default 클래스 제거
             if (label) {
@@ -21,7 +25,9 @@ export function renderImagePreview(file, previewImgElement, defaultSrc) {
         };
         reader.readAsDataURL(file);
     } else {
-        previewImgElement.src = defaultSrc;
+        pendingPreviews.delete(previewImgElement);
+        if (defaultSrc) previewImgElement.src = defaultSrc;
+        else previewImgElement.removeAttribute('src');
         // 기본 이미지 사용 시 default 클래스 추가
         if (label) {
             label.classList.add('default');
