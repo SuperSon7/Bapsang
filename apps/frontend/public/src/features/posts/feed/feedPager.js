@@ -3,6 +3,12 @@ import { createPager } from '/src/shared/utils/cursorPaging.js';
 const PAGE_SIZE = 20;
 const SCROLL_THRESHOLD = 0.1;
 
+/**
+ * Start the first page and bind the more/retry controls.
+ * @param {Document} root
+ * @param {{getPosts: typeof import('../api/postApi.js').getPosts, renderCard: (post: import('./feedCard.js').FeedPost) => DocumentFragment, refreshIcons: () => void}} options
+ * @returns {void}
+ */
 export function mountFeedPager(root, { getPosts, renderCard, refreshIcons }) {
     const pager = createPager();
     const seenIds = new Set();

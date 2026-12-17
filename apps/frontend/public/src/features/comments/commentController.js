@@ -200,6 +200,19 @@ function cancelCommentEdit(commentLi, originalContent) {
     commentContentDiv.textContent = originalContent;
 }
 
+/**
+ * @typedef {object} CommentOptions
+ * @property {string} postId
+ * @property {typeof import('./api/commentsApi.js')} api
+ * @property {import('../../core/api/api.js').SliceResponse<import('./api/commentsApi.js').CommentNode>|{items: []}} [initialPage] Newly created posts supply only an empty items list.
+ */
+
+/**
+ * Bind delegated actions, draft restoration and cursor paging.
+ * @param {HTMLElement} container
+ * @param {CommentOptions} options
+ * @returns {void}
+ */
 export function mountComments(container, { postId, api, initialPage }) {
     const list = container.querySelector('#comment-list');
     const status = container.querySelector('#comment-status');

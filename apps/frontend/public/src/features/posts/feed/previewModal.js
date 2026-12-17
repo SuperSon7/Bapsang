@@ -1,3 +1,8 @@
+/**
+ * Bind dismissal; the returned opener restores focus to its card on close.
+ * @param {HTMLDialogElement} dialog
+ * @returns {(post: import('./feedCard.js').FeedPost, cardButton: HTMLElement) => void}
+ */
 export function mountPreviewModal(dialog) {
     const closeButton = dialog.querySelector('.modal-close');
     const body = dialog.ownerDocument.body;
