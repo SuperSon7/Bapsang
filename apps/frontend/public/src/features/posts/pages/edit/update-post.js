@@ -1,3 +1,5 @@
+import { localAuthEnabled } from '/src/features/auth/authConfig.js';
+import { authStore } from '/src/features/auth/authStore.js';
 import { isAuthenticated } from '/src/features/auth/authSession.js';
 import { getPost, updatePost } from '/src/features/posts/api/postApi.js';
 import { mountPostEditor } from '../postEditor.js';
@@ -13,8 +15,8 @@ if (!postId) {
     const detailPath = `/post/${postId}`;
     mountPostEditor(document.getElementById('update-post-form'), {
         async loadPost() {
-            if (window.LOCAL_AUTH) {
-                await window.authStore.ready;
+            if (localAuthEnabled) {
+                await authStore.ready;
                 if (!isAuthenticated()) return;
             }
             return getPost(postId);

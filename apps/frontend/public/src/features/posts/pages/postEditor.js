@@ -1,3 +1,4 @@
+import { localAuthEnabled } from '/src/features/auth/authConfig.js';
 import { toast } from '/src/shared/component/toast/toast.js';
 import { normalizeApiError } from '/src/core/api/apiError.js';
 import { showLoading, hideLoading, updateLoadingMessage } from '/src/shared/utils/loadingUtil.js';
@@ -31,7 +32,7 @@ export function mountPostEditor(form, { loadPost, savePost, afterSave }) {
             ready = true;
             submit.disabled = false;
         } catch (error) {
-            if (window.LOCAL_AUTH && normalizeApiError(error).kind === 'auth') return;
+            if (localAuthEnabled && normalizeApiError(error).kind === 'auth') return;
             editor.message('레시피를 불러오지 못했어요. 새로고침해 다시 시도해 주세요.');
         }
     }

@@ -1,5 +1,5 @@
-import { authReady, authSession, goToLogin, isAuthenticated } from '/src/features/auth/authSession.js';
-import { getUser } from '/src/features/user/api/userApi.js';
+import { authStore } from '/src/features/auth/authStore.js';
+import { authSession, goToLogin, isAuthenticated } from '/src/features/auth/authSession.js';
 
 export async function initializeLocalLogin() {
     const form = document.getElementById('login-form');
@@ -22,14 +22,10 @@ export async function initializeLocalLogin() {
     };
     status.textContent = reasons[new URLSearchParams(location.search).get('reason')]
         || '로컬 Keycloak 계정으로 로그인합니다.';
-    await authReady;
-    await window.authStore.ready;
+    await authStore.ready;
     if (location.pathname === '/auth/callback') {
         if (!isAuthenticated()) { goToLogin(); return; }
-        try {
-            window.authStore.setUser(await getUser());
-            location.replace(authSession.returnPath());
-        } catch { /* The interceptor displays the authentication reason. */ }
+        location.replace(authSession.returnPath());
         return;
     }
     button.disabled = false;

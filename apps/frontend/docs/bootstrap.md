@@ -3,8 +3,8 @@
 공통 헤더·푸터를 쓰는 페이지는 HTML에 `type="module"`로 `/src/shared/bootstrap.js`를 선언한 뒤 페이지 모듈을 선언합니다. 두 스크립트에 `async`를 붙이지 않아야 문서에 적힌 순서로 실행되고 페이지의 `DOMContentLoaded` 처리기도 제때 등록됩니다.
 
 1. 부트스트랩의 정적 import가 로컬 Lucide와 Axios를 먼저 실행합니다.
-2. `/auth/config.js`가 인증 모드를 설정한 뒤 `authStore.js`가 저장소를 초기화합니다. 로컬 Keycloak 사용자의 복원 완료는 `window.authStore.ready`로 기다립니다.
-3. `layout.js`가 헤더·푸터를 가져옵니다. 요청이 실패하거나 응답에 헤더·푸터가 없으면 안내와 홈·로그인 링크를 표시합니다. 토스트를 쓰는 화면은 기존처럼 부트스트랩 앞에서 토스트 모듈을 선언합니다.
+2. `/auth/config.js`가 인증 모드를 설정한 뒤 `authStore.js`가 저장소를 초기화합니다. 로컬 Keycloak 사용자의 복원 완료는 `authStore.ready`로 기다립니다.
+3. `layout.js`가 헤더·푸터를 가져옵니다. 요청이 실패하거나 응답에 헤더·푸터가 없으면 안내와 홈·로그인 링크를 표시합니다. 화면과 헤더는 필요한 토스트 모듈을 직접 가져옵니다.
 
 랜딩은 자체 헤더와 애니메이션을 사용하므로 `landing.script.js`에서 아이콘만 가져옵니다. 공개 프로필은 스크립트 없이 표시하는 정적 안내 페이지입니다.
 

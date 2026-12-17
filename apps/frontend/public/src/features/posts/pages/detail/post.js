@@ -1,3 +1,4 @@
+import { authStore } from '/src/features/auth/authStore.js';
 import { toast } from '/src/shared/component/toast/toast.js';
 import { deletePost } from "/src/features/posts/api/postApi.js";
 
@@ -56,7 +57,7 @@ export function renderPost(post) {
  * 버튼 렌더링과 이벤트 연결
  * */
 export function setupPostActionListeners(post) {
-    const currentUserNickname = window.authStore.getNickname();
+    const currentUserNickname = authStore.getNickname();
 
     if(currentUserNickname && post.author.nickname === currentUserNickname) {
         // 케밥 메뉴 버튼 표시

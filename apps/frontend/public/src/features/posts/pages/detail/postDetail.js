@@ -1,3 +1,4 @@
+import { authStore } from '/src/features/auth/authStore.js';
 import { toast } from '/src/shared/component/toast/toast.js';
 import { normalizeApiError } from '/src/core/api/apiError.js';
 import { renderPost } from '/src/features/posts/pages/detail/post.js'
@@ -105,7 +106,7 @@ const postId = parts.pop()
 //메인로직
 //게시글을 상세 조회하는 메서드
 async function initPage() {
-    await window.authStore?.ready;
+    await authStore.ready;
     try {
         let post;
         let commentData;
