@@ -99,3 +99,28 @@ test.each([{ code: 'T001' }, { code: 'T003' }, { errorCode: 'E401-1' }])(
         expect(location.href).toBe('/login');
     }
 );
+
+test.each([
+    ['business error', 400, { errorCode: 'E400-1', message: '입력값이 유효하지 않습니다.' }, '로그인 중 오류가 발생했습니다.'],
+    ['invalid credentials', 401, { code: 'T001' }, '이메일 또는 비밀번호가 올바르지 않습니다.'],
+    ['server error', 500, { errorCode: 'E500-1', message: '서버가 아파요.' }, '로그인 중 오류가 발생했습니다.'],
+    ['network failure', undefined, undefined, '로그인 중 오류가 발생했습니다.'],
+])('login shows its own toast when the API rejects with %s', async (_label, status, data, message) => {
+    const listeners = {};
+    const fields = {
+        'login-form': { addEventListener: (event, listener) => { listeners[event] = listener; } },
+        email: { value: 'tester@example.test' }, password: { value: 'fixture' },
+    };
+    const document = { getElementById: id => fields[id] };
+    const { load, adapter, toast, location } = setup({ pathname: '/login', document });
+    location.href = '/login?redirect=/index';
+    await load('/src/features/auth/pages/login/login.js');
+    rejectNext(adapter, status, data);
+
+    await listeners.submit({ preventDefault() {} });
+    expect(adapter).toHaveBeenCalledTimes(1);
+    expect(adapter.mock.calls[0][0]).toMatchObject({ method: 'post', url: '/auth/tokens' });
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalledWith(message);
+    expect(location.href).toBe('/login?redirect=/index');
+});
