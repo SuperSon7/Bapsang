@@ -1,7 +1,7 @@
 import { authStore } from '/src/features/auth/authStore.js';
 import { normalizeApiError } from '/src/core/api/apiError.js';
 import { logout } from "/src/features/auth/api/authApi.js";
-import { getUser } from "/src/features/user/api/userApi.js";
+import { getInitialUser } from "/src/features/user/api/userApi.js";
 import { requireLogin } from '/src/features/auth/protectedAction.js';
 import { localAuthEnabled, authReady, authSession, isAuthenticated } from '/src/features/auth/authSession.js';
 
@@ -94,7 +94,7 @@ async function loadUserProfile() {
         let user = authStore.getUser();
         if (!user) {
             console.log('Fetching user from server...');
-            user = await getUser();
+            user = await getInitialUser();
             console.log('User data from server:', user);
             authStore.setUser(user);
         }

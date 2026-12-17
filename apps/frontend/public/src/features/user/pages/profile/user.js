@@ -1,7 +1,7 @@
 import { localAuthEnabled } from '/src/features/auth/authConfig.js';
 import { authStore } from '/src/features/auth/authStore.js';
 import { toast } from '/src/shared/component/toast/toast.js';
-import {getUser, withdrawUser, updateUser} from "/src/features/user/api/userApi.js";
+import {getInitialUser, getUser, withdrawUser, updateUser} from "/src/features/user/api/userApi.js";
 import {nicknameCheck} from "/src/features/auth/api/authApi.js";
 import { imageValidationError, uploadImage } from "/src/shared/utils/uploadImage.js";
 import { renderImagePreview } from "/src/shared/utils/fileUtils.js";
@@ -13,7 +13,7 @@ let currentUser = null;
 
 document.addEventListener("DOMContentLoaded", async function (){
     await authStore.ready;
-    const user = localAuthEnabled ? authStore.getUser() : await getUser();
+    const user = localAuthEnabled ? authStore.getUser() : await getInitialUser();
     if (!user) return;
     currentUser = user;
     if (!imageInput.files.length) restoreProfileImage();
