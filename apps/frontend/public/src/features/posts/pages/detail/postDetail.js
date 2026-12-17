@@ -3,7 +3,7 @@ import { normalizeApiError } from '/src/core/api/apiError.js';
 import { renderPost, setupPostActionListeners } from '/src/features/posts/pages/detail/post.js'
 import { getPost, getPosts} from "/src/features/posts/api/postApi.js";
 import { createComment, getComments } from "/src/features/comments/api/commentsApi.js";
-import { handleCommentClick, renderComment, setupCommentForm } from "/src/features/posts/pages/detail/commentSection.js";
+import { handleCommentClick, insertRootComment, setupCommentForm } from "/src/features/posts/pages/detail/commentSection.js";
 import { like } from "/src/features/posts/api/interactionApi.js";
 import { requireLogin } from '/src/features/auth/protectedAction.js';
 document.addEventListener("DOMContentLoaded", function (){
@@ -152,11 +152,7 @@ function setupCommentPaging(postId, initialPage) {
     const status = document.getElementById('comment-status');
     const pager = createPager();
     const append = items => {
-        for (const comment of items) {
-            if (Array.from(list.children).some(row => row.dataset.commentId === String(comment.commentId))) continue;
-            const element = renderComment(comment);
-            list.append(element);
-        }
+        for (const comment of items) insertRootComment(list, comment);
     };
     const load = async (page, options) => {
         if (!pager.begin(options)) return;
