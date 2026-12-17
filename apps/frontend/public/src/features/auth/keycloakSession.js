@@ -1,3 +1,5 @@
+import { safeReturnPath } from './returnPath.js';
+
 // Tokens belong to the adapter instance. Only PKCE transaction metadata crosses documents.
 export function createKeycloakSession(adapter, config, browser = window) {
     let refreshPromise;
@@ -9,17 +11,6 @@ export function createKeycloakSession(adapter, config, browser = window) {
     const isLogin = browser.location.pathname === '/login'
         || browser.location.pathname.includes('/auth/pages/login/');
     const clear = () => { generation++; stopped = true; adapter.clearToken(); };
-    const safePath = value => {
-        try {
-            const url = new URL(value || '/index', config.origin);
-            const path = url.pathname + url.search;
-            // Validate the exact value consumed by location.replace, after normalization.
-            const destination = new URL(path, config.origin);
-            return url.origin === config.origin && destination.origin === config.origin
-                && /^\/(?![\\/])/.test(path) && !url.pathname.startsWith('/auth/')
-                && url.pathname.replace(/\/+$/, '') !== '/login' ? path : '/index';
-        } catch { return '/index'; }
-    };
     const ready = adapter.init({
         ...(isLogin ? {} : { onLoad: 'check-sso' }),
         flow: 'standard', pkceMethod: 'S256', responseMode: 'fragment',
@@ -45,13 +36,13 @@ export function createKeycloakSession(adapter, config, browser = window) {
         },
         async login(path) {
             await ready;
-            browser.sessionStorage.setItem('bapsang-return-to', safePath(path));
+            browser.sessionStorage.setItem('bapsang-return-to', safeReturnPath(path, config.origin));
             return adapter.login({ redirectUri: callback });
         },
         returnPath() {
             const path = browser.sessionStorage.getItem('bapsang-return-to');
             browser.sessionStorage.removeItem('bapsang-return-to');
-            return safePath(path);
+            return safeReturnPath(path, config.origin);
         },
         async refresh(rejectedToken) {
             await ready;
