@@ -3,7 +3,7 @@ const path = require('node:path');
 const { setup, rejectNext } = require('./test/browser-axios.cjs');
 
 const html = readFileSync(path.join(__dirname, 'public/src/features/posts/pages/detail/post.html'), 'utf8');
-const original = '\n<b>밥상</b> &lt; &amp; 🍚\n마지막 줄 </textarea>';
+const original = '\n<b>밥상</b> &lt; &amp; 🍚\n<img alt="메모">라는 표기, 마지막 줄 </textarea>';
 const draft = '첫 줄 🥕\n<메모> &lt;두 번째 줄&gt;';
 
 function pageDocument() {
@@ -27,6 +27,7 @@ async function fixture() {
     list.append(row);
     const content = row.querySelector(':scope > .comment-content');
     const reply = row.querySelector('[data-comment-id="child"]');
+    Object.defineProperty(content, 'innerHTML', { set() { throw new Error('Editor must not parse HTML'); } });
     row.querySelector('.edit-btn').click();
     return { ...api, row, content, reply, editor: content.querySelector('textarea') };
 }
