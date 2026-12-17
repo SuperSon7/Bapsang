@@ -1,3 +1,4 @@
+import axios from '/assets/lib/axios/axios.min.js';
 // /src/core/api/lambdaClient.js
 import { setupInterceptors } from './interceptors.js';
 

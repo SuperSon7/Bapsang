@@ -1,3 +1,4 @@
+import axios from '/assets/lib/axios/axios.min.js';
 import { setupInterceptors } from '/src/core/api/interceptors.js';
 
 const API_URL = "/api/v1";

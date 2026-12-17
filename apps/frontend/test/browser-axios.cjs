@@ -1,4 +1,4 @@
-const axios = require('../public/assets/lib/axios.min.js');
+const axios = require('axios/dist/browser/axios.cjs');
 const browserModules = require('./browser-modules.cjs');
 
 function setup({ pathname = '/index', search = '', document, authStore, fetch, initialToken, globals = {} } = {}) {
@@ -13,9 +13,10 @@ function setup({ pathname = '/index', search = '', document, authStore, fetch, i
     const location = { origin: 'https://bapsang.test', pathname, search, href: pathname + search };
     const toast = { error: jest.fn(), success: jest.fn() };
     const load = browserModules({
-        ...globals, URL, URLSearchParams, fetch, axios: axios.create({ adapter }), localStorage, document, window: { location },
+        ...globals, URL, URLSearchParams, fetch, localStorage, document, window: { location },
         console: { log: jest.fn(), warn: jest.fn(), error: jest.fn() },
     }, {
+        '/assets/lib/axios/axios.min.js': { default: axios.create({ adapter }) },
         '/auth/config.js': {}, '/src/shared/component/toast/toast.js': { toast },
         ...(authStore ? { '/src/features/auth/authStore.js': { authStore } } : {}),
     });

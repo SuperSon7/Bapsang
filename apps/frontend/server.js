@@ -83,6 +83,11 @@ app.get('/user/:userId', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'src', 'features', 'user', 'pages', 'profile', 'public-profile.html'));
 });
 
+// Serve the browser ESM build from the installed, lockfile-pinned Axios package.
+app.use('/assets/lib/axios', express.static(
+    path.join(path.dirname(require.resolve('axios/package.json')), 'dist/esm'), { index: false }
+));
+
 // Static middleware - must come after route definitions
 app.use(express.static(path.join(__dirname, 'public')));
 
