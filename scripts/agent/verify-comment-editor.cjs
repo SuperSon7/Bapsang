@@ -39,16 +39,27 @@ async function verify(page) {
     }));
     const editor = content.locator('textarea');
 
-    async function open() {
-        await menu.locator('.more-btn').click();
-        await menu.getByRole('button', { name: '수정' }).click();
+    async function open(withKeyboard = false) {
+        const toggle = menu.locator('.more-btn');
+        const edit = menu.getByRole('button', { name: '수정' });
+        if (withKeyboard) {
+            await toggle.focus();
+            await page.keyboard.press('Enter');
+            await edit.waitFor({ state: 'visible' });
+            await page.keyboard.press('Tab');
+            assert.equal(await edit.evaluate(el => el === document.activeElement), true);
+            await page.keyboard.press('Enter');
+        } else {
+            await toggle.click();
+            await edit.click();
+        }
         assert.equal(await editor.inputValue(), original);
         assert.deepEqual(await editor.evaluate(el => [el === document.activeElement,
             el.selectionStart, el.selectionEnd]), [true, original.length, original.length]);
         assert.equal(await content.locator('img, b, [onerror]').count(), 0);
     }
 
-    await open();
+    await open(true);
     await editor.fill(draft);
     await content.getByRole('button', { name: '취소' }).click();
     assert.equal(await content.textContent(), original);
