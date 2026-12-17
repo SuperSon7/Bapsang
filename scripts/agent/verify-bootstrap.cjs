@@ -61,12 +61,39 @@ async function checkAuth(browser, local) {
     } finally { await page.close(); }
 }
 
+async function checkPageDependencies(browser) {
+    const page = await browser.newPage();
+    try {
+        const requests = [];
+        page.on('request', request => requests.push(new URL(request.url()).pathname));
+        for (const path of ['/landing', '/user/other']) {
+            requests.length = 0;
+            await page.goto(base + path);
+            if (path === '/landing') {
+                await page.locator('svg.lucide').first().waitFor({ state: 'attached' });
+                assert.equal(requests.filter(name => name.endsWith('/lucide-1.94.0.min.js')).length, 1);
+            } else {
+                assert.equal(await page.getByRole('heading', { name: '공개 프로필' }).isVisible(), true);
+                assert.equal(requests.some(name => name.endsWith('.js')), false);
+            }
+            assert.equal(requests.some(name => ['/auth/config.js', '/api/v1/users/me',
+                '/src/shared/component/layout.html'].includes(name)), false);
+        }
+        await page.goto(base + '/password');
+        await page.locator('#current-password').focus();
+        await page.locator('#new-password').focus();
+        assert.equal(await page.locator('#currentPasswordVerified').textContent(), '현재 비밀번호를 입력해주세요.');
+        assert.equal(await page.locator('#update-password-button').isDisabled(), true);
+    } finally { await page.close(); }
+}
+
 (async () => {
     const browser = await chromium.launch({ channel: 'msedge', headless: true });
     try {
         for (const width of [375, 1440]) {
             for (const failure of ['network', 'missing', 'partial']) await checkFallback(browser, width, failure);
         }
+        await checkPageDependencies(browser);
         for (const local of [false, true]) await checkAuth(browser, local);
         console.log('PASS: 6 visible layout fallbacks with working links and both auth modes after delayed config');
     } finally { await browser.close(); }
