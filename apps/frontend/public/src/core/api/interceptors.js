@@ -1,3 +1,4 @@
+import axios from '/assets/lib/axios/axios.min.js';
 import { localAuthEnabled } from '/src/features/auth/authSession.js';
 import { setupKeycloakInterceptors } from './keycloakInterceptors.js';
 import { redirectToLogin } from '../../features/auth/returnPath.js';

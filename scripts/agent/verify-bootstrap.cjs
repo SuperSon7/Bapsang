@@ -47,7 +47,13 @@ async function checkAuth(browser, local) {
             body: 'export default class { async init() { return false; } clearToken() {} }',
         }));
         await page.goto(base + '/login');
-        await page.waitForFunction(() => window.axios && window.lucide);
+        await page.waitForFunction(() => window.lucide);
+        const deps = await page.evaluate(async () => {
+            const { default: axios } = await import('/assets/lib/axios/axios.min.js');
+            return { version: axios.VERSION, globals: ['axios', 'authStore'].filter(key => key in window) };
+        });
+        assert.deepEqual(deps, { version: '1.13.2', globals: [] });
+        assert.equal(requests.filter(path => path === '/assets/lib/axios/axios.min.js').length, 1);
         await page.evaluate(async () => (await import('/src/features/auth/authStore.js')).authStore.ready);
         if (local) {
             await page.getByRole('button', { name: 'Keycloak으로 로그인' }).waitFor();
