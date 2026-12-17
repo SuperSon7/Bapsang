@@ -1,3 +1,4 @@
+import { toast } from '/src/shared/component/toast/toast.js';
 import { normalizeApiError } from '/src/core/api/apiError.js';
 import { imageValidationError, uploadImage } from "/src/shared/utils/uploadImage.js";
 import { signup, emailCheck, nicknameCheck } from "/src/features/auth/api/authApi.js";
@@ -41,7 +42,7 @@ imageInput.addEventListener('change', (event) => {
     const invalid = imageValidationError(file, 'TEMP');
     if (invalid) {
         imageInput.value = '';
-        window.toast.warning(invalid.message);
+        toast.warning(invalid.message);
         renderImagePreview(null, imagePreview, defaultImage);
         return;
     }
@@ -209,7 +210,7 @@ document.getElementById('signup').addEventListener('submit', async (event) => {
                 } });
             } catch (error) {
                 hideLoading();
-                window.toast.error(error.message);
+                toast.error(error.message);
                 return;
             }
         }
@@ -219,7 +220,7 @@ document.getElementById('signup').addEventListener('submit', async (event) => {
 
         // 페이지 이동
         updateLoadingMessage('완료! 로그인 페이지로 이동 중...');
-        window.toast.success('회원가입 성공!');
+        toast.success('회원가입 성공!');
         navigating = true;
         setTimeout(() => {
             window.location.href = '/login';
@@ -227,7 +228,7 @@ document.getElementById('signup').addEventListener('submit', async (event) => {
     } catch (error) {
         console.error('회원가입 실패:', normalizeApiError(error));
         hideLoading();
-        window.toast.error('회원가입에 실패했습니다.');
+        toast.error('회원가입에 실패했습니다.');
     } finally {
         if (!navigating) submitting = false;
     }

@@ -3,6 +3,42 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
+async function checkLogout(browser, width, route, native) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    try {
+        const member = { id: 1, nickname: '검증용 회원' };
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await page.addInitScript(user => {
+            localStorage.setItem('accessToken', 'test-only');
+            localStorage.setItem('currentUser', JSON.stringify(user));
+        }, member);
+        await page.route('**/api/v1/**', r => r.fulfill({
+            json: r.request().url().endsWith('/users/me') ? member : { items: [], hasMore: false },
+        }));
+        await page.goto((process.env.UI_BASE || 'http://localhost:3388') + route);
+        await page.locator('#user-menu-trigger').click();
+        const logout = page.locator('#logout-button');
+        if (native) {
+            const dialog = page.waitForEvent('dialog').then(async modal => {
+                const message = modal.message();
+                await modal.dismiss();
+                assert.equal(message, '정말 로그아웃하시겠습니까?');
+            });
+            await Promise.all([dialog, logout.click()]);
+        } else {
+            await logout.click();
+            const modal = page.locator('.confirm-modal.show');
+            await modal.getByRole('button', { name: '로그아웃' }).waitFor();
+            await page.keyboard.press('Escape');
+            await page.locator('.confirm-modal').waitFor({ state: 'detached' });
+        }
+        assert.equal(new URL(page.url()).pathname, route);
+        assert.equal(await page.evaluate(() => window.authStore.isAuthenticated()), true);
+        assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+}
+
 (async () => {
     const browser = await chromium.launch({ channel: 'msedge', headless: true });
     const output = 'docs/agent/screenshots/issue-39';
@@ -46,6 +82,11 @@ const fs = require('node:fs');
                 await page.screenshot({ path: `${output}/${state}-${width}.png` });
                 results.push({ width, state, ...geometry });
                 await page.close();
+            }
+        }
+        for (const width of [375, 1440]) {
+            for (const route of ['/', '/ruined', '/post']) {
+                await checkLogout(browser, width, route, route !== '/post');
             }
         }
         fs.writeFileSync(`${output}/geometry.json`, JSON.stringify(results, null, 2));

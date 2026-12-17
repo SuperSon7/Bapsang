@@ -1,3 +1,4 @@
+import { toast } from '/src/shared/component/toast/toast.js';
 import { normalizeApiError } from '/src/core/api/apiError.js';
 import apiClient from "/src/core/api/api.js";
 import { passwordCheck, updatePassword } from "/src/features/auth/api/authApi.js";
@@ -137,7 +138,7 @@ document.getElementById('update-password-form').addEventListener('submit', async
     try {
         // 비밀번호 수정 API 호출
         await updatePassword(newPasswordValue);
-        window.toast.success('비밀번호가 성공적으로 수정되었습니다.');
+        toast.success('비밀번호가 성공적으로 수정되었습니다.');
 
         // 토큰 삭제 및 로그인 페이지로 이동
         localStorage.removeItem('accessToken');
@@ -156,7 +157,7 @@ document.getElementById('update-password-form').addEventListener('submit', async
             currentPasswordVerified.classList.add('error');
             currentPasswordVerified.style.display = 'block';
         } else {
-            window.toast.error('비밀번호 수정에 실패했습니다. 다시 시도해주세요.');
+            toast.error('비밀번호 수정에 실패했습니다. 다시 시도해주세요.');
         }
     }
 });

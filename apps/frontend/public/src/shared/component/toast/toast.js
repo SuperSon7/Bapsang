@@ -237,10 +237,6 @@ class ToastManager {
     }
 }
 
-// 전역 인스턴스 생성
-const toast = new ToastManager();
-
-// 전역으로 export
-window.toast = toast;
+export const toast = new ToastManager();
 
 export default toast;

@@ -81,10 +81,12 @@ async function captureStates(browser, base, dir) {
                 await page.addStyleTag({ content: '*,*::before,*::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }' });
                 await capture(name, true);
                 if (name === 'login') {
-                    await page.evaluate(() => window.toast.error('검증용 안내', 60000));
+                    // The default export is also available on the pre-migration baseline.
+                    const toast = await page.evaluateHandle(async () => (await import('/src/shared/component/toast/toast.js')).default);
+                    await toast.evaluate(api => api.error('검증용 안내', 60000));
                     await page.locator('.toast.show').waitFor();
                     await capture('toast');
-                    await page.evaluate(() => { window.toast.clearAll(); window.toast.confirm('확인', '계속하시겠어요?'); });
+                    await toast.evaluate(api => { api.clearAll(); api.confirm('확인', '계속하시겠어요?'); });
                     await page.locator('.confirm-modal.show').waitFor();
                     await page.locator('.toast').waitFor({ state: 'detached' });
                     await capture('confirm');

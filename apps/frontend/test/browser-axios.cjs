@@ -13,9 +13,9 @@ function setup({ pathname = '/index', search = '', document, authStore, fetch, i
     const location = { origin: 'https://bapsang.test', pathname, search, href: pathname + search };
     const toast = { error: jest.fn(), success: jest.fn() };
     const load = browserModules({
-        ...globals, URL, URLSearchParams, fetch, axios: axios.create({ adapter }), localStorage, document, window: { location, toast, authStore },
+        ...globals, URL, URLSearchParams, fetch, axios: axios.create({ adapter }), localStorage, document, window: { location, authStore },
         console: { log: jest.fn(), warn: jest.fn(), error: jest.fn() },
-    });
+    }, { '/src/shared/component/toast/toast.js': { toast } });
     return { load, adapter, localStorage, location, toast };
 }
 

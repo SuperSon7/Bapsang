@@ -1,3 +1,4 @@
+import { toast } from '/src/shared/component/toast/toast.js';
 import { insertRootComment, renderCommentPage } from './commentRenderer.js';
 import { createPager } from '/src/shared/utils/cursorPaging.js';
 import { requireLogin, restoreCommentDraft } from '/src/features/auth/protectedAction.js';
@@ -62,7 +63,7 @@ function handleCommentClick(event, postId, api) {
  * @param commentLi : 삭제할 댓글 DOM 요소
  */
 async function checkCommentDelete(postId, commentId, commentLi, api) {
-    const confirmed = await window.toast.confirm(
+    const confirmed = await toast.confirm(
         "댓글 삭제",
         "정말 삭제하시겠습니까?\n\n삭제한 댓글은 복구할 수 없습니다.",
         { confirmText: "삭제", cancelText: "취소" }
@@ -80,10 +81,10 @@ async function checkCommentDelete(postId, commentId, commentLi, api) {
             } else {
                 commentLi.remove();
             }
-            window.toast.success('댓글이 삭제되었습니다.');
+            toast.success('댓글이 삭제되었습니다.');
         } catch (error) {
             console.error('댓글 삭제 실패:', error);
-            window.toast.error('댓글 삭제에 실패했습니다. 다시 시도해주세요.');
+            toast.error('댓글 삭제에 실패했습니다. 다시 시도해주세요.');
         }
     }
 }
@@ -154,7 +155,7 @@ function enterEditMode(postId, commentId, commentLi, api) {
  */
 async function saveCommentEdit(postId, commentId, commentLi, newContent, originalContent, api) {
     if (!newContent) {
-        window.toast.warning('댓글 내용을 입력하세요.');
+        toast.warning('댓글 내용을 입력하세요.');
         return;
     }
 
@@ -177,10 +178,10 @@ async function saveCommentEdit(postId, commentId, commentLi, newContent, origina
         const commentContentDiv = commentLi.querySelector('.comment-content');
         commentContentDiv.textContent = newContent;
 
-        window.toast.success('댓글이 수정되었습니다.');
+        toast.success('댓글이 수정되었습니다.');
     } catch (error) {
         console.error('댓글 수정 실패:', error);
-        window.toast.error('댓글 수정에 실패했습니다. 다시 시도해주세요.');
+        toast.error('댓글 수정에 실패했습니다. 다시 시도해주세요.');
     }
 }
 
@@ -214,7 +215,7 @@ export function mountComments(container, { postId, api, initialPage }) {
         if (!await requireLogin('댓글 작성', { postId, input })) return;
         const content = input.value;
         if (!content.trim()) {
-            window.toast.warning('댓글 내용을 입력하세요');
+            toast.warning('댓글 내용을 입력하세요');
             return;
         }
         try {
@@ -222,10 +223,10 @@ export function mountComments(container, { postId, api, initialPage }) {
             insertRootComment(list, created, view(), { newest: true });
             status.textContent = '';
             input.value = '';
-            window.toast.success('댓글이 등록되었습니다.');
+            toast.success('댓글이 등록되었습니다.');
         } catch (error) {
             console.log('댓글 등록 실패 :', error);
-            window.toast.error('댓글 등록 실패, 재시도해주세요.');
+            toast.error('댓글 등록 실패, 재시도해주세요.');
         }
     });
 

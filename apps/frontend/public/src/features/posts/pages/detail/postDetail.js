@@ -1,3 +1,4 @@
+import { toast } from '/src/shared/component/toast/toast.js';
 import { normalizeApiError } from '/src/core/api/apiError.js';
 import { renderPost } from '/src/features/posts/pages/detail/post.js'
 import { getPost } from "/src/features/posts/api/postApi.js";
@@ -56,7 +57,7 @@ function setupLikeButton(postId, isLiked, likeCount) {
 
         } catch(error) {
             console.error("좋아요 처리 실패 :", error);
-            window.toast.error("좋아요 처리에 실패했습니다. 다시 시도해 주세요");
+            toast.error("좋아요 처리에 실패했습니다. 다시 시도해 주세요");
 
             currentIsLiked=previousIsLiked;
             currentLikeCount=previousLikeCount;
