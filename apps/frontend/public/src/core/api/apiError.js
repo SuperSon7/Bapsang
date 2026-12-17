@@ -25,3 +25,10 @@ export function normalizeApiError(error) {
     const message = status === 409 ? '이미 사용 중인 값입니다.' : messages[kind];
     return { status, code, kind, message };
 }
+
+// A failed identity check restores a session; ownership applies to subsequent API actions.
+export function loginReasonForError({ code, status }, { restoringProfile = false } = {}) {
+    if (code === 'T004') return 'unlinked';
+    if (restoringProfile) return status >= 500 ? 'unavailable' : 'session';
+    return code === 'E401-1' ? 'ownership' : 'session';
+}

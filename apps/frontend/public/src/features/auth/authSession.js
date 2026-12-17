@@ -1,3 +1,4 @@
+import { normalizeApiError, loginReasonForError } from '/src/core/api/apiError.js';
 import { createKeycloakSession } from './keycloakSession.js';
 
 export const localAuthEnabled = Boolean(window.LOCAL_AUTH);
@@ -21,7 +22,8 @@ export const authReady = localAuthEnabled ? (async () => {
         });
         if (!response.ok) {
             const data = await response.json().catch(() => ({}));
-            goToLogin(data.code === 'T004' ? 'unlinked' : response.status >= 500 ? 'unavailable' : 'session');
+            const error = normalizeApiError({ response: { status: response.status, data } });
+            goToLogin(loginReasonForError(error, { restoringProfile: true }));
             return false;
         }
         window.authStore?.setUser(await response.json());

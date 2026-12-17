@@ -1,3 +1,8 @@
+const browserModules = require('./test/browser-modules.cjs');
+let normalizeApiError, loginReasonForError;
+beforeAll(async () => {
+    ({ normalizeApiError, loginReasonForError } = await browserModules({})('/src/core/api/apiError.js'));
+});
 const fs = require('fs');
 const vm = require('vm');
 const source = name => fs.readFileSync(`public/src/features/auth/${name}.js`, 'utf8');
@@ -14,7 +19,7 @@ function bootstrap({ path = '/user/me', status = 200, code, enabled = true } = {
     const fetch = jest.fn().mockResolvedValue({ ok: status === 200, status, json: async () => status === 200 ? user : { code } });
     const script = source('authSession').replace(/^import .*;\r?\n/gm, '').replace(/export /g, '')
         .replace("import('/auth/keycloak.js')", 'Promise.resolve({default: KeycloakMock})');
-    const context = { window, location, localStorage: storage, sessionStorage: storage, URLSearchParams,
+    const context = { normalizeApiError, loginReasonForError, window, location, localStorage: storage, sessionStorage: storage, URLSearchParams,
         fetch, KeycloakMock: function() {}, createKeycloakSession: () => session };
     const module = vm.runInNewContext(`${script}\n({authReady,goToLogin});`, context);
     return { ...module, window, location, values, session, fetch, listeners, user };
@@ -98,3 +103,11 @@ test.each(['/post/', '/post/123/edit/', '/user/me/'])('local protected route %s 
     await window.authStore.ready;
     expect(module.goToLogin).toHaveBeenCalledTimes(1);
 });
+
+test.each([[401, 'E401-1', 'session'], [503, null, 'unavailable']])(
+    'profile restoration keeps its login reason on HTTP %i', async (status, code, reason) => {
+        const f = bootstrap({ status, code });
+        await expect(f.authReady).resolves.toBe(false);
+        expect(f.location.replace.mock.calls[0][0]).toContain('reason=' + reason);
+    }
+);

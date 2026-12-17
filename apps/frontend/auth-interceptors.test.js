@@ -1,6 +1,7 @@
 const browserModules = require('./test/browser-modules.cjs');
-let redirectToLogin;
+let redirectToLogin, normalizeApiError, loginReasonForError;
 beforeAll(async () => {
+    ({ normalizeApiError, loginReasonForError } = await browserModules({})('/src/core/api/apiError.js'));
     ({ redirectToLogin } = await browserModules({ URL })('/src/features/auth/returnPath.js'));
 });
 const fs = require('fs');
@@ -19,7 +20,7 @@ function fixture(local = false, baseURL = '/api/v1', keycloakAudience = 'bapsang
     const goToLogin = jest.fn();
     const axios = { post: jest.fn().mockResolvedValue({ headers: { authorization: 'Bearer new-access' } }) };
     const window = { location: { pathname: '/user/me', href: '/user/me', origin: 'http://localhost:3000' } };
-    const context = { redirectToLogin, localAuthEnabled: local, authSession: session, authReady: Promise.resolve(), goToLogin,
+    const context = { normalizeApiError, loginReasonForError, redirectToLogin, localAuthEnabled: local, authSession: session, authReady: Promise.resolve(), goToLogin,
         localStorage: storage, window, axios, console: { log() {}, warn() {}, error() {} } };
     vm.runInNewContext(`${source('keycloakInterceptors')}\n${source('interceptors')}\nsetupInterceptors(client, { keycloakAudience });`, { ...context, client, keycloakAudience, URL });
     const expired = () => {
@@ -140,4 +141,19 @@ describe('local Keycloak path', () => {
     test.each(['https://other.invalid/api', '//other.invalid/api'])('does not attach tokens to external URL %s', async url => {
         await expect(fixture(true).request({ url, headers: {} })).rejects.toThrow('로컬 API');
     });
+});
+
+test('legacy 401 without a bound request propagates the original error', async () => {
+    const f = fixture();
+    const error = { response: { status: 401, data: { code: 'T002' } } };
+    await expect(f.failure(error)).rejects.toBe(error);
+    expect(f.axios.post).not.toHaveBeenCalled();
+});
+
+test('Keycloak timeout keeps its classification after request metadata is removed', async () => {
+    const f = fixture(true);
+    const safe = await f.failure({ code: 'ECONNABORTED', config: { headers: {} } }).catch(error => error);
+    expect(safe.config).toBeUndefined();
+    expect(normalizeApiError(safe).kind).toBe('timeout');
+    expect(f.goToLogin).not.toHaveBeenCalled();
 });
