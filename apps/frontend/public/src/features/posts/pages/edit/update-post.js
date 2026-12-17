@@ -23,7 +23,6 @@ if (!postId) {
 
 let currentPost = null;
 let isCurrentImageRemoved = false; // 기존 이미지 삭제 여부
-let newImageFile = null; // 새로 업로드할 이미지 파일
 
 // 페이지 초기화
 async function initPage() {
@@ -68,50 +67,35 @@ const imageInput = document.getElementById('image');
 const newImagePreviewSection = document.getElementById('new-image-preview');
 const previewImage = document.getElementById('preview-image');
 
-imageInput.addEventListener('change', (event) => {
-    const file = event.target.files[0];
+function clearNewImage() {
+    imageInput.value = '';
+    renderImagePreview(null, previewImage, null);
+    newImagePreviewSection.style.display = 'none';
+    if (!isCurrentImageRemoved && currentPost?.contentDetail?.postImageUrl) {
+        document.getElementById('current-image-section').style.display = 'block';
+    }
+}
 
+imageInput.addEventListener('change', () => {
+    const file = imageInput.files[0];
     if (!file) {
-        newImagePreviewSection.style.display = 'none';
-        newImageFile = null;
+        clearNewImage();
         return;
     }
 
     const invalid = imageValidationError(file, 'POST_IMAGE');
     if (invalid) {
+        clearNewImage();
         alert(invalid.code === 'IMAGE_SIZE' ? '파일 크기는 ' + invalid.limitMiB + 'MB를 초과할 수 없습니다.' : invalid.message);
-        newImagePreviewSection.style.display = 'none';
-        newImageFile = file;
         return;
     }
 
-    // 새 이미지 미리보기
     renderImagePreview(file, previewImage, null);
     newImagePreviewSection.style.display = 'block';
-    newImageFile = file;
-    
-    // 새 이미지를 선택하면 기존 이미지 섹션 숨기기
-    const currentImageSection = document.getElementById('current-image-section');
-    if (currentImageSection) {
-        currentImageSection.style.display = 'none';
-    }
-    isCurrentImageRemoved = false; // 새 이미지가 있으면 기존 이미지는 무시됨
+    document.getElementById('current-image-section').style.display = 'none';
 });
 
-// 새 이미지 삭제 버튼
-document.getElementById('remove-new-image')?.addEventListener('click', () => {
-    imageInput.value = "";
-    newImagePreviewSection.style.display = 'none';
-    newImageFile = null;
-    
-    // 새 이미지를 삭제하면 기존 이미지 섹션 다시 표시
-    if (!isCurrentImageRemoved && currentPost?.contentDetail?.postImageUrl) {
-        const currentImageSection = document.getElementById('current-image-section');
-        if (currentImageSection) {
-            currentImageSection.style.display = 'block';
-        }
-    }
-});
+document.getElementById('remove-new-image')?.addEventListener('click', clearNewImage);
 
 // 취소 버튼
 document.getElementById('cancel-btn').addEventListener('click', () => {
@@ -146,6 +130,7 @@ document.getElementById('update-post-form').addEventListener('submit', async (ev
         let postImageKey = null;
 
         // 이미지 처리 로직
+        const newImageFile = imageInput.files[0];
         if (newImageFile) {
             // 새 이미지를 업로드하는 경우
             try {
