@@ -1,0 +1,27 @@
+const messages = {
+    network: '서버에 연결하지 못했습니다.',
+    timeout: '요청 시간이 초과되었습니다.',
+    auth: '로그인이 필요합니다.',
+    forbidden: '권한이 없습니다.',
+    notFound: '요청한 항목을 찾을 수 없습니다.',
+    validation: '입력한 내용을 확인해주세요.',
+    server: '요청을 완료하지 못했습니다.',
+};
+
+function errorKind(status, code) {
+    if (!status) return code === 'ECONNABORTED' || code === 'ETIMEDOUT' ? 'timeout' : 'network';
+    if (status === 401) return 'auth';
+    if (status === 403) return 'forbidden';
+    if (status === 404) return 'notFound';
+    if (status === 408) return 'timeout';
+    return status >= 400 && status < 500 ? 'validation' : 'server';
+}
+
+export function normalizeApiError(error) {
+    const status = error?.response?.status ?? null;
+    const data = error?.response?.data;
+    const code = data?.code || data?.errorCode || error?.code || null;
+    const kind = errorKind(status, code);
+    const message = status === 409 ? '이미 사용 중인 값입니다.' : messages[kind];
+    return { status, code, kind, message };
+}
