@@ -1,3 +1,4 @@
+import { toast } from '/src/shared/component/toast/toast.js';
 import { normalizeApiError } from '/src/core/api/apiError.js';
 import { showLoading, hideLoading, updateLoadingMessage } from '/src/shared/utils/loadingUtil.js';
 import { uploadImage } from '/src/shared/utils/uploadImage.js';
@@ -15,7 +16,7 @@ export function mountPostEditor(form, { loadPost, savePost, afterSave }) {
         if (editing) {
             alert(error.code === 'IMAGE_SIZE' ? `파일 크기는 ${error.limitMiB}MB를 초과할 수 없습니다.` : error.message);
         } else {
-            window.toast.warning(error.message);
+            toast.warning(error.message);
         }
     });
 
@@ -45,7 +46,7 @@ export function mountPostEditor(form, { loadPost, savePost, afterSave }) {
 
     function reportUploadError(error) {
         const validation = error.stage === 'validate';
-        window.toast.error(editing && !validation ? '이미지 업로드에 실패했습니다. 다시 시도해주세요.' : error.message);
+        toast.error(editing && !validation ? '이미지 업로드에 실패했습니다. 다시 시도해주세요.' : error.message);
         if (validation) editor.message(error.message);
         else if (!editing && error.stage === 'prepare') {
             editor.message('사진 업로드 준비에 실패했어요. 입력은 보존되어 있어요. 다시 시도해 주세요.');
@@ -82,7 +83,7 @@ export function mountPostEditor(form, { loadPost, savePost, afterSave }) {
             const post = await savePost(fields, imageKey);
             if (editing || post) {
                 updateLoadingMessage('완료! 이동 중...');
-                window.toast.success(editing ? '게시글이 수정되었습니다.' : '게시글 생성 성공!');
+                toast.success(editing ? '게시글이 수정되었습니다.' : '게시글 생성 성공!');
             }
             const destination = afterSave(post);
             setTimeout(() => { window.location.href = destination; }, 1000);
@@ -95,7 +96,7 @@ export function mountPostEditor(form, { loadPost, savePost, afterSave }) {
                 notFound: '게시글을 찾을 수 없습니다.',
                 default: '게시글 수정에 실패했습니다. 다시 시도해주세요.',
             }).message : '게시글 생성에 실패하였습니다.';
-            window.toast.error(message);
+            toast.error(message);
         } finally {
             if (!navigating) editor.finish();
         }

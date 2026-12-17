@@ -1,3 +1,4 @@
+import { toast } from '/src/shared/component/toast/toast.js';
 import { deletePost } from "/src/features/posts/api/postApi.js";
 
 document.addEventListener("DOMContentLoaded", function() {})
@@ -103,7 +104,7 @@ export function setupPostActionListeners(post) {
 
 // 게시글 삭제하기
 async function handleDeletePost(postId) {
-    const confirmed = await window.toast.confirm(
+    const confirmed = await toast.confirm(
         "게시글 삭제",
         "정말 삭제하시겠습니까?\n\n삭제한 게시글은 복구할 수 없습니다.",
         { confirmText: "삭제", cancelText: "취소" }
@@ -112,13 +113,13 @@ async function handleDeletePost(postId) {
     if (confirmed) {
         try {
             await deletePost(postId);
-            window.toast.success('삭제되었습니다.');
+            toast.success('삭제되었습니다.');
             setTimeout(() => {
                 window.location.href = '/index';
             }, 1500);
         } catch (error) {
             console.error('삭제 실패:', error);
-            window.toast.error('삭제에 실패했습니다.');
+            toast.error('삭제에 실패했습니다.');
         }
     }
 }

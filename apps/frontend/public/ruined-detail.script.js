@@ -1,3 +1,4 @@
+import { toast } from '/src/shared/component/toast/toast.js';
 // No production feed exists for this category yet.
 const RUINED_POSTS = [];
 
@@ -35,9 +36,7 @@ function renderDetailPage() {
     const postId = getPostIdFromUrl();
 
     if (!postId) {
-        if (window.toast) {
-            window.toast.error('게시글을 찾을 수 없습니다.');
-        }
+        toast.error('게시글을 찾을 수 없습니다.');
         window.location.href = '/ruined';
         return;
     }
@@ -45,9 +44,7 @@ function renderDetailPage() {
     const post = getPostById(postId);
 
     if (!post) {
-        if (window.toast) {
-            window.toast.error('존재하지 않는 게시글입니다.');
-        }
+        toast.error('존재하지 않는 게시글입니다.');
         window.location.href = '/ruined';
         return;
     }

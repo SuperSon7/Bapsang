@@ -1,3 +1,4 @@
+import { toast } from '/src/shared/component/toast/toast.js';
 import {getUser, withdrawUser, updateUser} from "/src/features/user/api/userApi.js";
 import {nicknameCheck} from "/src/features/auth/api/authApi.js";
 import { imageValidationError, uploadImage } from "/src/shared/utils/uploadImage.js";
@@ -39,7 +40,7 @@ imageInput.addEventListener('change', (event) => {
     const invalid = imageValidationError(file, 'PROFILE');
     if (invalid) {
         imageInput.value = '';
-        window.toast.warning(invalid.message);
+        toast.warning(invalid.message);
         restoreProfileImage();
         return;
     }
@@ -108,7 +109,7 @@ document.getElementById('user-profile-form').addEventListener('submit', async (e
                 } });
             } catch (error) {
                 hideLoading();
-                window.toast.error(error.message);
+                toast.error(error.message);
                 return;
             }
         }
@@ -122,7 +123,7 @@ document.getElementById('user-profile-form').addEventListener('submit', async (e
         window.authStore.setUser(updatedUser);
 
         updateLoadingMessage('완료! 페이지 새로고침 중...');
-        window.toast.success('프로필이 성공적으로 업데이트되었습니다!');
+        toast.success('프로필이 성공적으로 업데이트되었습니다!');
 
         navigating = true;
         setTimeout(() => {
@@ -131,7 +132,7 @@ document.getElementById('user-profile-form').addEventListener('submit', async (e
     } catch (error) {
         console.error('프로필 업데이트 실패:', error);
         hideLoading();
-        window.toast.error('프로필 업데이트에 실패했습니다.');
+        toast.error('프로필 업데이트에 실패했습니다.');
     } finally {
         if (!navigating) submitting = false;
     }
