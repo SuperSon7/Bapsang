@@ -3,10 +3,22 @@ import apiClient from "/src/core/api/api.js";
 
 // The header and profile form share the first read in this document.
 let initialUser;
+/**
+ * @typedef {{nickname: string, email: string, presignedProfileImageUrl: string|null}} UserProfile
+ */
+
+/**
+ * Share the first profile request in this document; failures can be retried.
+ * @returns {Promise<UserProfile>}
+ */
 export function getInitialUser() {
     return initialUser ??= getUser().catch(error => { initialUser = null; throw error; });
 }
 
+/**
+ * Read the signed-in profile.
+ * @returns {Promise<UserProfile>}
+ */
 export async function getUser() {
     try {
         const response = await apiClient.get(`/users/me`);
@@ -17,6 +29,12 @@ export async function getUser() {
     }
 }
 
+/**
+ * Update the supplied fields and return the empty 204 body.
+ * @param {string|null} nickname
+ * @param {string|null} [profileImageKey]
+ * @returns {Promise<''>}
+ */
 export async function updateUser(nickname, profileImageKey) {
     try {
         const response = await apiClient.patch(`/users/me`, {
@@ -30,6 +48,11 @@ export async function updateUser(nickname, profileImageKey) {
     }
 }
 
+/**
+ * Calls PATCH /user/me; the backend withdrawal route is /users/me/withdraw. No matching success contract.
+ * @param {string} password
+ * @returns {Promise<unknown>}
+ */
 export async function withdrawUser(password) {
     try {
         const response = await apiClient.patch(`/user/me`, {

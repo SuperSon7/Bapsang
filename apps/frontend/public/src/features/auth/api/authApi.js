@@ -1,6 +1,14 @@
 import apiClient from "/src/core/api/api.js";
 
 //회원가입 요청
+/**
+ * Register a legacy account.
+ * @param {string} email
+ * @param {string} password
+ * @param {string} nickname
+ * @param {string|null} [profileImageKey]
+ * @returns {Promise<{userId: string}>}
+ */
 export async function signup(email, password, nickname, profileImageKey) {
     try {
         const response = await apiClient.post(`/auth/users`, {
@@ -17,6 +25,12 @@ export async function signup(email, password, nickname, profileImageKey) {
 }
 
 //로그인 요청
+/**
+ * Read nickname from the body and the bearer header from the full Axios response.
+ * @param {string} email
+ * @param {string} password
+ * @returns {Promise<{nickname: string, authHeader: string|undefined}>}
+ */
 export async function login(email, password) {
     try {
         const response = await apiClient.post(`/auth/tokens`, {
@@ -37,6 +51,10 @@ export async function login(email, password) {
 
 // 로그아웃 요청
 // TODO 쿠키 삭제.
+/**
+ * End the legacy session; the HTTP 204 response body is empty.
+ * @returns {Promise<''>}
+ */
 export async function logout() {
     try {
         const response = await apiClient.post(`/auth/logout`);
@@ -48,6 +66,11 @@ export async function logout() {
 }
 
 //이메일 중복 검증
+/**
+ * Resolve with the server’s availability message.
+ * @param {string} email
+ * @returns {Promise<string>}
+ */
 export async function emailCheck(email) {
     try {
         const response = await apiClient.get(`/auth/email`, {
@@ -63,6 +86,11 @@ export async function emailCheck(email) {
 }
 
 //닉네임 중복 검증
+/**
+ * Resolve with the server’s availability message.
+ * @param {string} nickname
+ * @returns {Promise<string>}
+ */
 export async function nicknameCheck(nickname) {
     try {
         const response = await apiClient.get(`/auth/nickname`, {
@@ -78,6 +106,11 @@ export async function nicknameCheck(nickname) {
 }
 
 //현재 비밀번호 검증
+/**
+ * Resolve with the password-change confirmation.
+ * @param {string} password
+ * @returns {Promise<string>}
+ */
 export async function updatePassword(password) {
     try {
         const response = await apiClient.patch(`/auth/password`, {
@@ -90,6 +123,11 @@ export async function updatePassword(password) {
     }
 }
 
+/**
+ * Resolve with the password-match confirmation.
+ * @param {string} password
+ * @returns {Promise<string>}
+ */
 export async function passwordCheck(password) {
     try {
         const response = await apiClient.post(`/auth/password`, {

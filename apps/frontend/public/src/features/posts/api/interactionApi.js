@@ -1,5 +1,10 @@
 import apiClient from "/src/core/api/api.js";
 
+/**
+ * Toggle the current viewer’s like. The controller returns HTTP 204.
+ * @param {string} postId
+ * @returns {Promise<''>}
+ */
 export async function like(postId){
     try {
         const response = await apiClient.post(`/posts/${postId}/likes`, {
