@@ -1,5 +1,11 @@
+/**
+ * @typedef {'network'|'timeout'|'auth'|'forbidden'|'notFound'|'validation'|'server'} ErrorKind
+ */
 export const genericApiErrorMessage = '요청을 완료하지 못했습니다.';
 
+/**
+ * @typedef {{status: number|null, code: string|null, kind: ErrorKind, message: string}} ApiErrorDetails
+ */
 const messages = {
     network: '서버에 연결하지 못했습니다.',
     timeout: '요청 시간이 초과되었습니다.',
@@ -19,6 +25,12 @@ function errorKind(status, code) {
     return status >= 400 && status < 500 ? 'validation' : 'server';
 }
 
+/**
+ * Accepts a thrown value, including an error without an Axios config or response.
+ * @param {unknown} error
+ * @param {Partial<Record<ErrorKind|'default', string>>} [pageMessages]
+ * @returns {ApiErrorDetails}
+ */
 export function normalizeApiError(error, pageMessages = {}) {
     const status = error?.response?.status ?? null;
     const data = error?.response?.data;
@@ -31,6 +43,12 @@ export function normalizeApiError(error, pageMessages = {}) {
 }
 
 // A failed identity check restores a session; ownership applies to subsequent API actions.
+/**
+ * Choose the login reason for identity restoration or a later protected action.
+ * @param {Pick<ApiErrorDetails, 'code'|'status'>} details
+ * @param {{restoringProfile?: boolean}} [options]
+ * @returns {'unlinked'|'unavailable'|'session'|'ownership'}
+ */
 export function loginReasonForError({ code, status }, { restoringProfile = false } = {}) {
     if (code === 'T004') return 'unlinked';
     if (restoringProfile) return status >= 500 ? 'unavailable' : 'session';

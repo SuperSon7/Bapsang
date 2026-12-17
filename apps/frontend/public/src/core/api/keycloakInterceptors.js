@@ -11,6 +11,12 @@ function publicError(error) {
     return safe;
 }
 
+/**
+ * Only the first-party API client receives the in-memory access token.
+ * @param {import('axios').AxiosInstance} client
+ * @param {{keycloakAudience?: string}} [options]
+ * @returns {void}
+ */
 export function setupKeycloakInterceptors(client, { keycloakAudience } = {}) {
     const baseURL = client.defaults.baseURL;
     const base = new URL(baseURL, window.location.origin);
