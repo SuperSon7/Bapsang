@@ -21,7 +21,7 @@ function checkFormValidity() {
 // 1. 선택한 이미지 미리보기 및 이미지 크기 검사
 const imageInput = document.getElementById('image-input');
 const imagePreview = document.getElementById('image-preview');
-const DEFAULT_AVATAR_IMAGE = 'assets/user.png'
+const defaultImage = imagePreview.getAttribute('src');
 
 // 초기 로드 시 기본 이미지 사용 중이므로 default 클래스 추가
 const imageLabel = imagePreview.closest('.image-upload-label');
@@ -33,19 +33,20 @@ imageInput.addEventListener('change', (event) => {
     const file = event.target.files[0];
 
     if(!file) {
-        renderImagePreview(null, imagePreview, DEFAULT_AVATAR_IMAGE);
+        renderImagePreview(null, imagePreview, defaultImage);
         return;
     }
 
     //크기 검사 로직을 util 함수로 대체
     const invalid = imageValidationError(file, 'TEMP');
     if (invalid) {
+        imageInput.value = '';
         window.toast.warning(invalid.message);
-        renderImagePreview(null, imagePreview, DEFAULT_AVATAR_IMAGE);
+        renderImagePreview(null, imagePreview, defaultImage);
         return;
     }
 
-    renderImagePreview(file, imagePreview, DEFAULT_AVATAR_IMAGE);
+    renderImagePreview(file, imagePreview, defaultImage);
 });
 
 //2. 이메일 중복 검증

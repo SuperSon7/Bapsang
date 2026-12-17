@@ -11,25 +11,7 @@ let currentUser = null;
 document.addEventListener("DOMContentLoaded", async function (){
     const user = await getUser();
     currentUser = user;
-    const profileImageUrl = user.presignedProfileImageUrl;
-
-    const userImageElem = document.getElementById('profile-image');
-
-    if (userImageElem) {
-        userImageElem.src = profileImageUrl || DEFAULT_AVATAR_IMAGE;
-
-        // 기본 이미지를 사용하는 경우 default 클래스 추가
-        const imageLabel = userImageElem.closest('.image-upload-label');
-        if (imageLabel) {
-            if (!profileImageUrl || profileImageUrl === DEFAULT_AVATAR_IMAGE) {
-                imageLabel.classList.add('default');
-            } else {
-                imageLabel.classList.remove('default');
-            }
-        }
-    } else {
-        console.warn("'profile-image' <img> 태그를 찾을 수 없습니다.")
-    }
+    if (!imageInput.files.length) restoreProfileImage();
 
     document.getElementById("email").value = user.email;
     document.getElementById("nickname").value = user.nickname;
@@ -39,19 +21,26 @@ document.addEventListener("DOMContentLoaded", async function (){
 const imageInput = document.getElementById('image-input');
 const imagePreview = document.getElementById('profile-image');
 
+function restoreProfileImage() {
+    const src = currentUser?.presignedProfileImageUrl || DEFAULT_AVATAR_IMAGE;
+    renderImagePreview(null, imagePreview, src);
+    imagePreview.closest('.image-upload-label')?.classList.toggle('default', src === DEFAULT_AVATAR_IMAGE);
+}
+
 imageInput.addEventListener('change', (event) => {
     const file = event.target.files[0];
 
     if(!file) {
-        renderImagePreview(null, imagePreview, DEFAULT_AVATAR_IMAGE);
+        restoreProfileImage();
         return;
     }
 
     // 크기 검사
     const invalid = imageValidationError(file, 'PROFILE');
     if (invalid) {
+        imageInput.value = '';
         window.toast.warning(invalid.message);
-        renderImagePreview(null, imagePreview, DEFAULT_AVATAR_IMAGE);
+        restoreProfileImage();
         return;
     }
 
