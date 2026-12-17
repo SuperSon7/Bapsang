@@ -7,14 +7,20 @@ const output = process.env.STYLE_CAPTURES || 'docs/agent/screenshots/issue-73';
 const pages = {
     feed: '/', landing: '/landing', ruined: '/ruined', redirect: '/ruined-detail?id=missing',
     login: '/login', signup: '/signup', profile: '/user/me', public: '/user/other',
-    password: '/password', create: '/post', edit: '/post/1/edit', detail: '/post/1',
+    password: '/password', create: '/post', edit: '/post/post-021/edit', detail: '/post/post-021',
 };
 
 async function prepare(page) {
-    const user = { id: '1', nickname: '가족', email: 'fixture@example.invalid' };
+    // The image-free post-021 summary and detail from #62's offline dataset.
+    const author = { nickname: '누룽지언니', authorProfileUrl: null };
+    const user = { id: 'B', nickname: author.nickname, email: 'fixture@example.invalid' };
     const post = {
-        postId: '1', title: '검증용 레시피', author: user, createdAt: '2026-12-01T12:00:00',
-        contentDetail: { content: '따뜻한 밥상' }, stats: { viewCount: 1, likeCount: 0, commentCount: 0 },
+        postId: 'post-021', title: '사진 찍기 전에 먹은 간장비빔밥', createdAt: '2026-12-01T08:21:00.000000',
+        author, stats: { likeCount: 0, commentCount: 0, viewCount: 1 },
+    };
+    const detail = {
+        ...post, updatedAt: post.createdAt, stats: { ...post.stats, isLiked: false },
+        contentDetail: { content: '따뜻한 밥에 간장과 참기름만 둘렀어요.', postImageUrl: null },
     };
     await page.clock.setFixedTime(new Date('2026-12-17T03:00:00Z'));
     await page.addInitScript(profile => {
@@ -25,7 +31,7 @@ async function prepare(page) {
         const pathname = new URL(route.request().url()).pathname;
         let data = { items: [], hasMore: false };
         if (pathname.endsWith('/users/me')) data = user;
-        if (pathname.endsWith('/posts/1')) data = post;
+        if (pathname.endsWith('/posts/' + post.postId)) data = detail;
         if (pathname.endsWith('/posts')) data = { items: [post], hasMore: false };
         return route.fulfill({ json: data });
     });
