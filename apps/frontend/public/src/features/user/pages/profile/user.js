@@ -1,11 +1,10 @@
 import {getUser, withdrawUser, updateUser} from "/src/features/user/api/userApi.js";
 import {nicknameCheck} from "/src/features/auth/api/authApi.js";
-import { getPresignUrl, uploadToS3 } from "/src/shared/utils/imageApi.js";
-import { renderImagePreview, isFileSizeValid } from "/src/shared/utils/fileUtils.js";
+import { imageValidationError, uploadImage } from "/src/shared/utils/uploadImage.js";
+import { renderImagePreview } from "/src/shared/utils/fileUtils.js";
 import { showLoading, hideLoading, updateLoadingMessage } from "/src/shared/utils/loadingUtil.js";
 
 const DEFAULT_AVATAR_IMAGE = '/assets/images/user.png';
-const MAX_PROFILE_SIZE_MB = 10; // 10MB
 
 let currentUser = null;
 
@@ -49,9 +48,9 @@ imageInput.addEventListener('change', (event) => {
     }
 
     // 크기 검사
-    if (!isFileSizeValid(file, MAX_PROFILE_SIZE_MB)) {
-        window.toast.warning(`파일 크기는 ${MAX_PROFILE_SIZE_MB} MB를 초과할 수 없습니다.`);
-        imageInput.value = "";
+    const invalid = imageValidationError(file, 'PROFILE');
+    if (invalid) {
+        window.toast.warning(invalid.message);
         renderImagePreview(null, imagePreview, DEFAULT_AVATAR_IMAGE);
         return;
     }
@@ -97,8 +96,12 @@ nicknameInput.addEventListener('blur', async (e) => {
 });
 
 // 폼 제출
+let submitting = false;
 document.getElementById('user-profile-form').addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (submitting) return;
+    submitting = true;
+    let navigating = false;
 
     // 즉시 로딩 표시
     showLoading('프로필 수정 준비 중...');
@@ -110,35 +113,13 @@ document.getElementById('user-profile-form').addEventListener('submit', async (e
 
         // 이미지 파일이 선택된 경우에만 업로드
         if (imageFile) {
-            let presignedUrl;
-
-            // 1. Presigned URL 요청
             try {
-                updateLoadingMessage('프로필 이미지 업로드 준비 중...');
-                const presignedData = await getPresignUrl(
-                    imageFile.name,
-                    imageFile.type,
-                    imageFile.size,
-                    "PROFILE_IMAGE"
-                );
-
-                presignedUrl = presignedData.presignedUrl;
-                profileImageKey = presignedData.objectKey;
-            } catch (serverError) {
-                console.error('Presigned URL 요청 실패:', serverError);
-                hideLoading();
-                window.toast.error('이미지 업로드 준비에 실패했습니다. (파일 크기/타입 확인)');
-                return;
-            }
-
-            // 2. S3에 업로드
-            try {
-                updateLoadingMessage('프로필 이미지 업로드 중...');
-                await uploadToS3(presignedUrl, imageFile);
+                profileImageKey = await uploadImage(imageFile, { kind: 'PROFILE', onStage(stage) {
+                    updateLoadingMessage(stage === 'prepare' ? '프로필 이미지 업로드 준비 중...' : '프로필 이미지 업로드 중...');
+                } });
             } catch (error) {
-                console.error('이미지 업로드 실패:', error);
                 hideLoading();
-                window.toast.error('이미지 업로드 오류, 다시 시도해 주세요.');
+                window.toast.error(error.message);
                 return;
             }
         }
@@ -154,6 +135,7 @@ document.getElementById('user-profile-form').addEventListener('submit', async (e
         updateLoadingMessage('완료! 페이지 새로고침 중...');
         window.toast.success('프로필이 성공적으로 업데이트되었습니다!');
 
+        navigating = true;
         setTimeout(() => {
             window.location.reload();
         }, 1500);
@@ -161,5 +143,7 @@ document.getElementById('user-profile-form').addEventListener('submit', async (e
         console.error('프로필 업데이트 실패:', error);
         hideLoading();
         window.toast.error('프로필 업데이트에 실패했습니다.');
+    } finally {
+        if (!navigating) submitting = false;
     }
 });
