@@ -1,13 +1,35 @@
 import lambdaClient from "/src/core/api/lambdaClient.js";
 
+/**
+ * External presign response as consumed by the upload flow.
+ * @param {string} fileName
+ * @param {string} contentType
+ * @param {number} fileSizeByte
+ * @param {'POST_IMAGE'|'PROFILE_IMAGE'|'TEMP_PROFILE_IMAGE'} category
+ * @returns {Promise<{presignedUrl: string, objectKey: string, contentType?: string}>}
+ */
 export function getPresignTempUrl(fileName, contentType, fileSizeByte, category) {
     return lambdaClient.post('/uploads/presign/temp', { fileName, contentType, fileSizeByte, category });
 }
 
+/**
+ * External presign response as consumed by the upload flow.
+ * @param {string} fileName
+ * @param {string} contentType
+ * @param {number} fileSizeByte
+ * @param {'POST_IMAGE'|'PROFILE_IMAGE'|'TEMP_PROFILE_IMAGE'} category
+ * @returns {Promise<{presignedUrl: string, objectKey: string, contentType?: string}>}
+ */
 export function getPresignUrl(fileName, contentType, fileSizeByte, category) {
     return lambdaClient.post('/uploads/presign', { fileName, contentType, fileSizeByte, category });
 }
 
+/**
+ * PUT the original bytes using the selected MIME type.
+ * @param {string} presignedUrl
+ * @param {File} imageFile
+ * @returns {Promise<Response>}
+ */
 export async function uploadToS3(presignedUrl, imageFile) {
     const response = await fetch(presignedUrl, {
         method: 'PUT',
@@ -20,6 +42,11 @@ export async function uploadToS3(presignedUrl, imageFile) {
     return response;
 }
 
+/**
+ * Read an object from its signed URL.
+ * @param {string} presignedUrl
+ * @returns {Promise<Blob>}
+ */
 export async function getFromS3(presignedUrl) {
     try {
         const response = await fetch(presignedUrl, {

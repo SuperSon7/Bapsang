@@ -1,4 +1,10 @@
 // Treat the server's timestamp and ID as an opaque pair, including microseconds.
+/**
+ * Reject missing or repeated cursors when the server signals another page.
+ * @param {{hasMore?: boolean, nextCursor?: import('../../core/api/api.js').Cursor|null}} page
+ * @param {import('../../core/api/api.js').Cursor|null} [previous]
+ * @returns {import('../../core/api/api.js').Cursor|null}
+ */
 export function nextPageCursor(page, previous) {
     if (!page.hasMore) return null;
     const next = page.nextCursor;
@@ -9,6 +15,20 @@ export function nextPageCursor(page, previous) {
     return next;
 }
 
+/**
+ * @template T
+ * @typedef {object} Pager
+ * @property {'idle'|'loading'|'error'|'done'} state Read-only.
+ * @property {import('../../core/api/api.js').Cursor|null|undefined} cursor Undefined before the first accepted page; null at the end.
+ * @property {(options?: {retry?: boolean}) => boolean} begin
+ * @property {(page: import('../../core/api/api.js').SliceResponse<T>|{items: []}, appendItems: (items: T[]) => void) => void} accept
+ * @property {() => void} fail
+ */
+
+/**
+ * @template T
+ * @returns {Pager<T>}
+ */
 export function createPager() {
     let state = 'idle';
     let cursor;

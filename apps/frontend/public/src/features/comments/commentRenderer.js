@@ -1,3 +1,13 @@
+/**
+ * @typedef {{template: HTMLTemplateElement, viewerNickname: string|null|undefined}} CommentView
+ */
+
+/**
+ * Build a detached row and all of its replies.
+ * @param {import('./api/commentsApi.js').CommentNode} comment
+ * @param {CommentView} view
+ * @returns {HTMLLIElement}
+ */
 export function renderComment(comment, view) {
     const { template, viewerNickname } = view;
     const clone = template.content.cloneNode(true);
@@ -38,6 +48,14 @@ export function renderComment(comment, view) {
 }
 
 // The list read and the POST response can deliver the same root in either order.
+/**
+ * Insert a root once even when a create response overlaps paging.
+ * @param {HTMLElement} list
+ * @param {import('./api/commentsApi.js').CommentNode} comment
+ * @param {CommentView} view
+ * @param {{newest?: boolean}} [options]
+ * @returns {void}
+ */
 export function insertRootComment(list, comment, view, { newest = false } = {}) {
     if (Array.from(list.children).some(row => row.dataset.commentId === String(comment.commentId))) return;
     const row = renderComment(comment, view);
@@ -45,6 +63,14 @@ export function insertRootComment(list, comment, view, { newest = false } = {}) 
     else list.append(row);
 }
 
+/**
+ * Append roots and update the empty-list message.
+ * @param {HTMLElement} list
+ * @param {HTMLElement} status
+ * @param {import('./api/commentsApi.js').CommentNode[]} items
+ * @param {CommentView} view
+ * @returns {void}
+ */
 export function renderCommentPage(list, status, items, view) {
     for (const comment of items) insertRootComment(list, comment, view);
     status.textContent = list.children.length ? '' : '첫 댓글을 남겨보세요.';

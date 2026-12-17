@@ -4,6 +4,12 @@ import { isAuthenticated } from './authSession.js';
 let pendingDialog = false;
 const draftKey = postId => `bapsang-comment-draft:${postId}`;
 
+/**
+ * Consume the stored draft for this post when it is still fresh.
+ * @param {string} postId
+ * @param {HTMLTextAreaElement} input
+ * @returns {void}
+ */
 export function restoreCommentDraft(postId, input) {
     try {
         const saved = JSON.parse(sessionStorage.getItem(draftKey(postId)) || 'null');
@@ -12,6 +18,12 @@ export function restoreCommentDraft(postId, input) {
     } catch { /* Draft storage is optional. */ }
 }
 
+/**
+ * A guest gets a login prompt and a false result.
+ * @param {string} action
+ * @param {{postId?: string, input?: HTMLTextAreaElement, returnPath?: string}} [options]
+ * @returns {Promise<boolean>}
+ */
 export async function requireLogin(action, { postId, input, returnPath } = {}) {
     await authStore.ready;
     if (isAuthenticated()) return true;

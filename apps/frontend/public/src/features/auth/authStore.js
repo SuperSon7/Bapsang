@@ -18,8 +18,8 @@ export const authStore = {
     getUser,
     setUser,
     /**
-     * 사용자 ID만 조회하는 편의 함수
-     * @returns {number|null} 사용자 ID 또는 null
+     * Profiles from /users/me omit id; an empty cache returns null.
+     * @returns {string|number|null|undefined}
      */
     getUserId: function() {
         const user = this.getUser();
@@ -28,7 +28,7 @@ export const authStore = {
 
     /**
      * 사용자 닉네임만 조회하는 편의 함수
-     * @returns {string|null} 사용자 닉네임 또는 null
+     * @returns {string|null|undefined} 사용자 닉네임 또는 null
      */
     getNickname: function() {
         const user = this.getUser();
@@ -36,8 +36,8 @@ export const authStore = {
     },
 
     /**
-     * 프로필 이미지 URL만 조회하는 편의 함수
-     * @returns {string|null} 프로필 이미지 URL 또는 null
+     * The nickname-only fallback has no image field.
+     * @returns {string|null|undefined}
      */
     getProfileImageUrl: function() {
         const user = this.getUser();
@@ -45,9 +45,9 @@ export const authStore = {
     },
 
     /**
-     * 사용자 정보를 부분적으로 업데이트
-     * 기존 정보를 유지하면서 제공된 필드만 업데이트
-     * @param {Object} updates - 업데이트할 필드들
+     * Merge supplied display fields into the current cached profile.
+     * @param {Partial<import('./authProfile.js').StoredProfile>} updates
+     * @returns {void}
      */
     updateUser: function(updates) {
         const currentUser = this.getUser();
@@ -60,9 +60,8 @@ export const authStore = {
     },
 
     /**
-     * 모든 인증 관련 데이터를 삭제 (로그아웃 시 사용)
-     * - localStorage의 사용자 정보
-     * - localStorage의 액세스 토큰
+     * Clear the adapter session when active and remove legacy storage.
+     * @returns {void}
      */
     clearAuth: function() {
         if (localAuthEnabled) authSession?.clear();
@@ -78,8 +77,8 @@ export const authStore = {
     },
 
     /**
-     * 액세스 토큰만 조회하는 편의 함수
-     * @returns {string|null} 액세스 토큰 또는 null
+     * In local mode readiness and adapter state govern token availability.
+     * @returns {string|null|undefined}
      */
     getAccessToken: function() {
         if (localAuthEnabled) return restoredSession?.getAccessToken();
@@ -87,8 +86,10 @@ export const authStore = {
     },
 
     /**
-     * 액세스 토큰만 저장하는 편의 함수
-     * @param {string} token - 액세스 토큰
+     * Store a nonempty legacy access token in localStorage.
+     * @param {string} token
+     * @returns {void}
+     * @throws {Error} In local Keycloak mode, calling this setter throws because tokens stay in adapter memory.
      */
     setAccessToken: function(token) {
         if (localAuthEnabled) throw new Error('Local tokens are managed in memory by Keycloak');

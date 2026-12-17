@@ -1,6 +1,12 @@
 import { imageValidationError } from '/src/shared/utils/uploadImage.js';
 import { renderImagePreview } from '/src/shared/utils/fileUtils.js';
 
+/**
+ * Bind file selection and keep the existing photo separate from the new file.
+ * @param {HTMLFormElement} form
+ * @param {(error: import('../../../shared/utils/uploadImage.js').ImageValidationError) => void} warn
+ * @returns {{readonly file: File|undefined, showExisting: (url: string|null) => void}}
+ */
 export function mountPostPhoto(form, warn) {
     const input = form.querySelector('input[type=file]');
     const preview = form.querySelector('#image-preview, #preview-image');

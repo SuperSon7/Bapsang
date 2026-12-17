@@ -1,3 +1,8 @@
+/**
+ * Bind field feedback and guard against a second pending submit.
+ * @param {HTMLFormElement} form
+ * @returns {{begin: () => boolean, message: (text: string) => void, finish: () => void}}
+ */
 export function editorState(form) {
     form.noValidate = true;
     const status = document.createElement('p');

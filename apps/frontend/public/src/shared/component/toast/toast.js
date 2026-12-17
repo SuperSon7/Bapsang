@@ -15,6 +15,10 @@ class ToastManager {
         this.init();
     }
 
+    /**
+     * Reuse or create the document’s toast container.
+     * @returns {void}
+     */
     init() {
         // 토스트 컨테이너 생성
         if (!document.getElementById('toast-container')) {
@@ -28,10 +32,11 @@ class ToastManager {
     }
 
     /**
-     * 토스트 표시
-     * @param {string} message - 표시할 메시지
-     * @param {string} type - 토스트 타입 (success, error, warning, info)
-     * @param {number} duration - 표시 시간 (ms)
+     * Display a toast and schedule removal.
+     * @param {string} message
+     * @param {'success'|'error'|'warning'|'info'} [type]
+     * @param {number} [duration] Milliseconds.
+     * @returns {void}
      */
     show(message, type = 'info', duration = 3000) {
         const toast = this.createToast(message, type, duration);
@@ -58,7 +63,11 @@ class ToastManager {
     }
 
     /**
-     * 토스트 DOM 생성
+     * Build the toast element and its dismissal button.
+     * @param {string} message
+     * @param {'success'|'error'|'warning'|'info'} type
+     * @param {number} duration
+     * @returns {HTMLDivElement}
      */
     createToast(message, type, duration) {
         const toast = document.createElement('div');
@@ -98,7 +107,9 @@ class ToastManager {
     }
 
     /**
-     * 타입별 아이콘 이름 반환
+     * Select the Lucide icon name.
+     * @param {string} type
+     * @returns {string}
      */
     getIconName(type) {
         const icons = {
@@ -111,7 +122,9 @@ class ToastManager {
     }
 
     /**
-     * 토스트 제거
+     * Cancel the timer and remove after the exit transition.
+     * @param {HTMLElement & {_autoRemoveTimer?: number}} toast
+     * @returns {void}
      */
     remove(toast) {
         // 자동 제거 타이머 취소
@@ -137,35 +150,60 @@ class ToastManager {
     }
 
     /**
-     * 모든 토스트 제거
+     * Dismiss every visible toast.
+     * @returns {void}
      */
     clearAll() {
         this.toasts.forEach(toast => this.remove(toast));
     }
 
     // 편의 메서드
+    /**
+     * Display a success notification.
+     * @param {string} message
+     * @param {number} [duration] Milliseconds.
+     * @returns {void}
+     */
     success(message, duration = 3000) {
         this.show(message, 'success', duration);
     }
 
+    /**
+     * Display a error notification.
+     * @param {string} message
+     * @param {number} [duration] Milliseconds.
+     * @returns {void}
+     */
     error(message, duration = 4000) {
         this.show(message, 'error', duration);
     }
 
+    /**
+     * Display a warning notification.
+     * @param {string} message
+     * @param {number} [duration] Milliseconds.
+     * @returns {void}
+     */
     warning(message, duration = 3500) {
         this.show(message, 'warning', duration);
     }
 
+    /**
+     * Display a info notification.
+     * @param {string} message
+     * @param {number} [duration] Milliseconds.
+     * @returns {void}
+     */
     info(message, duration = 3000) {
         this.show(message, 'info', duration);
     }
 
     /**
-     * 확인 모달 표시
-     * @param {string} title - 모달 제목
-     * @param {string} message - 모달 메시지
-     * @param {Object} options - 옵션 { confirmText: '확인', cancelText: '취소' }
-     * @returns {Promise<boolean>} - 확인 시 true, 취소 시 false
+     * Resolve true on confirmation and false on dismissal.
+     * @param {string} title
+     * @param {string} message
+     * @param {{confirmText?: string, cancelText?: string}} [options]
+     * @returns {Promise<boolean>}
      */
     confirm(title, message, options = {}) {
         return new Promise((resolve) => {

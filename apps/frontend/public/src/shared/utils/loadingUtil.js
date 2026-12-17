@@ -5,8 +5,9 @@
 let loadingOverlay = null;
 
 /**
- * 로딩 오버레이를 표시
- * @param {string} message - 로딩 중 표시할 메시지 (기본: "처리 중...")
+ * Show the overlay or update the message on an existing overlay.
+ * @param {string} [message]
+ * @returns {void}
  */
 export function showLoading(message = "처리 중...") {
     // 이미 로딩 오버레이가 있으면 메시지만 업데이트
@@ -39,7 +40,8 @@ export function showLoading(message = "처리 중...") {
 }
 
 /**
- * 로딩 오버레이를 숨김
+ * Dismiss the current loading overlay.
+ * @returns {void}
  */
 export function hideLoading() {
     if (!loadingOverlay) return;
@@ -56,8 +58,9 @@ export function hideLoading() {
 }
 
 /**
- * 로딩 메시지만 업데이트
- * @param {string} message - 새로운 메시지
+ * Update the visible overlay’s message.
+ * @param {string} message
+ * @returns {void}
  */
 export function updateLoadingMessage(message) {
     if (!loadingOverlay) return;

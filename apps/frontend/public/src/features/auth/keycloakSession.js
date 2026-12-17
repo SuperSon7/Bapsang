@@ -1,6 +1,25 @@
+/**
+ * @typedef {object} KeycloakSession
+ * @property {Promise<boolean>} ready
+ * @property {() => (string|null|undefined)} getAccessToken
+ * @property {() => boolean} isLoggingOut
+ * @property {() => void} clear
+ * @property {() => Promise<void>} account
+ * @property {(path: string|null) => Promise<void>} login
+ * @property {() => string} returnPath
+ * @property {(rejectedToken?: string) => Promise<string>} refresh
+ * @property {() => Promise<void>} logout
+ */
 import { safeReturnPath } from './returnPath.js';
 
 // Tokens belong to the adapter instance. Only PKCE transaction metadata crosses documents.
+/**
+ * Start PKCE and keep tokens in the adapter instance.
+ * @param {import('keycloak-js').default} adapter
+ * @param {import('./authConfig.js').LocalAuthConfig} config
+ * @param {Window} [browser]
+ * @returns {KeycloakSession}
+ */
 export function createKeycloakSession(adapter, config, browser = window) {
     let refreshPromise;
     let generation = 0;

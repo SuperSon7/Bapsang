@@ -6,6 +6,19 @@ import { uploadImage } from '/src/shared/utils/uploadImage.js';
 import { editorState } from './editorState.js';
 import { mountPostPhoto } from './postPhoto.js';
 
+/**
+ * @typedef {object} PostEditorActions
+ * @property {() => Promise<import('../api/postApi.js').PostDetail|undefined>} [loadPost] Present only when editing.
+ * @property {(fields: {title: string, content: string}, imageKey: string|null) => Promise<import('../api/postApi.js').PostDetail>} savePost
+ * @property {(post: import('../api/postApi.js').PostDetail) => string} afterSave Destination after a successful save.
+ */
+
+/**
+ * Bind the shared create/edit form.
+ * @param {HTMLFormElement} form
+ * @param {PostEditorActions} options
+ * @returns {void}
+ */
 export function mountPostEditor(form, { loadPost, savePost, afterSave }) {
     const editing = Boolean(loadPost);
     const action = editing ? '수정' : '작성';

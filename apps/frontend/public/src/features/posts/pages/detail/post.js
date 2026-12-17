@@ -6,6 +6,11 @@ document.addEventListener("DOMContentLoaded", function() {})
 
 // 게시글 상세페이지 조회를 위해 게시글에 관한 함수를 모아놓은 파일
 //게시글 렌더링 시작
+/**
+ * Render the current detail response.
+ * @param {import('../../api/postApi.js').PostDetail} post
+ * @returns {void}
+ */
 export function renderPost(post) {
     const title = post.title;
     const author = post.author.nickname;
@@ -52,10 +57,10 @@ export function renderPost(post) {
 }
 
 /**
- * 게시글의 액션(수정삭제)를 DOM으로 동적으로 생성하는 메서드
- * 권한을 가진사람에게만 보여야하므로 권한 확인후 생성
- * 버튼 렌더링과 이벤트 연결
- * */
+ * Bind the current author’s menu when the view permits it.
+ * @param {import('../../api/postApi.js').PostDetail} post
+ * @returns {void}
+ */
 export function setupPostActionListeners(post) {
     const currentUserNickname = authStore.getNickname();
 
