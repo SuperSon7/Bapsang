@@ -4,31 +4,32 @@ import { getUser } from "/src/features/user/api/userApi.js";
 import { requireLogin } from '/src/features/auth/protectedAction.js';
 import { localAuthEnabled, authReady, authSession, isAuthenticated } from '/src/features/auth/authSession.js';
 
-    // Initialize all functionality
-    fetchLayoutAndInitialize();
-
+fetchLayoutAndInitialize();
 
 async function fetchLayoutAndInitialize() {
     try {
         const response = await fetch('/src/shared/component/layout.html');
         if (!response.ok) throw new Error('Failed to fetch layout.html');
-        
-        const html = await response.text();
-        const parser = new DOMParser();
-        const doc = parser.parseFromString(html, 'text/html');
+        const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const header = doc.querySelector('#layout-header header');
+        const footer = doc.querySelector('#layout-footer footer');
+        if (!header?.querySelector('nav a[href]') || !footer?.textContent.trim()) {
+            throw new Error('Incomplete layout.html');
+        }
 
-        const headerHtml = doc.getElementById('layout-header')?.innerHTML;
-        const footerHtml = doc.getElementById('layout-footer')?.innerHTML;
-
-        injectHtml('header-placeholder', headerHtml);
-        injectHtml('footer-placeholder', footerHtml);
-
-        // After HTML is injected, run all dependent initialization logic
-        initializeLayoutFunctionality();
-
+        document.getElementById('header-placeholder').replaceChildren(header);
+        document.getElementById('footer-placeholder').replaceChildren(footer);
     } catch (error) {
         console.error('Failed to load layout:', error);
+        document.getElementById('header-placeholder').innerHTML = `
+            <nav aria-label="기본 메뉴">
+                <p role="status">공통 메뉴를 불러오지 못했어요.</p>
+                <a href="/">홈</a> · <a href="/login">로그인</a>
+            </nav>`;
+        setupEventListeners();
+        return;
     }
+    initializeLayoutFunctionality();
 }
 
 function initializeLayoutFunctionality() {
@@ -194,12 +195,5 @@ async function handleLogout() {
             window.authStore.clearAuth();
             window.location.href = '/login';
         }
-    }
-}
-
-function injectHtml(id, html) {
-    const placeholder = document.getElementById(id);
-    if (placeholder && html) {
-        placeholder.innerHTML = html;
     }
 }

@@ -1,3 +1,5 @@
+import { createIcons } from '/src/shared/icons.js';
+
 document.addEventListener('DOMContentLoaded', () => {
     // --- Landing Header Transformation ---
     const landingHeader = document.querySelector('.landing-header');
@@ -12,7 +14,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Initial call to render icons
-    lucide.createIcons();
+    createIcons();
 
     // --- Navbar Transformation ---
     const navbar = document.getElementById('navbar');
