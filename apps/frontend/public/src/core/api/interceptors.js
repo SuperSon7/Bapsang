@@ -1,24 +1,53 @@
 import { redirectToLogin } from '../../features/auth/returnPath.js';
 
-let isRefreshing = false; // 토큰 갱신 중 여부 확인용
-let failedQueue = []; // 갱신을 기다리는 요청 대기열
+let activeRefresh = null;
+let sessionGeneration = 0;
+let tokenVersion = 0;
 
-// 대기열을 처리하는 함수
-const processQueue = (error, token = null) => {
-    failedQueue.forEach(prom => {
-        if (error) {
-            prom.reject(error);
-        } else {
-            prom.resolve(token);
-        }
+function endSession(error) {
+    sessionGeneration++;
+    if (activeRefresh) {
+        activeRefresh.cancel(error);
+        activeRefresh = null;
+    }
+    localStorage.removeItem('accessToken');
+    redirectToLogin(window.location);
+}
+
+function refreshAccessToken() {
+    if (activeRefresh) return activeRefresh.promise;
+    const flight = {};
+    activeRefresh = flight;
+    const cancelled = new Promise((_, reject) => { flight.cancel = reject; });
+    async function renew() {
+        const response = await axios.post('/api/v1/auth/refresh', null, {
+            withCredentials: true,
+            headers: { 'Content-Type': 'application/json' },
+        });
+        // A terminal 401 may already have ended this session while the cookie request was in flight.
+        if (activeRefresh !== flight) return;
+        const header = response.headers.authorization || response.headers.Authorization;
+        const token = header?.startsWith('Bearer ') && header.slice(7).trim();
+        if (!token) throw new Error('갱신된 토큰이 없습니다.');
+        localStorage.setItem('accessToken', token);
+        tokenVersion++;
+    }
+    flight.promise = Promise.race([renew(), cancelled]).catch(error => {
+        if (activeRefresh === flight) endSession(error);
+        throw error;
+    }).finally(() => {
+        if (activeRefresh === flight) activeRefresh = null;
     });
-    failedQueue = [];
-};
+    return flight.promise;
+}
 
 export const setupInterceptors = (apiClient) => {
     // 요청 인터셉터
     apiClient.interceptors.request.use(
         (config) => {
+            if (config._isRetry && config._legacySession !== sessionGeneration) throw new Error('Session ended');
+            config._legacySession = sessionGeneration;
+            config._legacyTokenVersion = tokenVersion;
             const accessToken = localStorage.getItem("accessToken");
             if (accessToken) {
                 config.headers['Authorization'] = `Bearer ${accessToken}`;
@@ -49,82 +78,16 @@ export const setupInterceptors = (apiClient) => {
                 return Promise.reject(error);
             }
 
-            const errorData = error.response.data || {};
-
-            // [CASE 1] T002 : 토큰 만료 -> 갱신 시도
-            if (errorData.code === "T002") {
-                if (isRefreshing) {
-                    console.log("토큰 갱신 중, 대기열에 추가합니다.");
-                    return new Promise((resolve, reject) => {
-                        failedQueue.push({
-                            resolve: (token) => {
-                                originalRequest.headers.authorization = 'Bearer ' + token;
-                                resolve(apiClient(originalRequest));
-                            },
-                            reject: (err) => {
-                                reject(err);
-                            }
-                        });
-                    });
-                }
-
-                isRefreshing = true;
-                originalRequest._isRetry = true;
-                console.log("토큰 만료, 갱신 시도(첫 번째)");
-
-                try {
-                    // 리프레시 토큰은 쿠키에 있다고 가정 (withCredentials가 필요할 수 있음)
-                    const response = await axios.post('/api/v1/auth/refresh', null, {
-                        withCredentials: true, // 쿠키(리프레시 토큰) 전송 필수
-                        headers: {
-                            'Content-Type': 'application/json'
-                        }
-                    });
-
-                    const authHeader = response.headers['authorization'] || response.headers['Authorization'];
-                    let newAccessToken;
-                    if (authHeader && authHeader.startsWith('Bearer ')) {
-                        newAccessToken = authHeader.split('Bearer ')[1];
-                    }
-
-                    if (newAccessToken) {
-                        localStorage.setItem("accessToken", newAccessToken);
-                        processQueue(null, newAccessToken);
-
-                        originalRequest.headers.authorization = `Bearer ${newAccessToken}`;
-                        return apiClient(originalRequest);
-                    } else {
-                        throw new Error("갱신된 토큰이 없습니다.");
-                    }
-
-                } catch (refreshError) {
-                    console.error("토큰 갱신 실패, 강제 로그아웃 진행", refreshError);
-                    processQueue(refreshError, null);
-
-                    // 🚨 [수정] 갱신 실패 시에도 서버 요청 없이 클라이언트만 정리
-                    localStorage.removeItem("accessToken");
-
-                    // 로그인 페이지 경로 확인 필요 (/login 또는 /login/login.html)
-                    redirectToLogin(window.location);
-                    return Promise.reject(refreshError);
-                } finally {
-                    isRefreshing = false;
-                }
+            if (originalRequest._legacySession !== sessionGeneration) throw error;
+            if (error.response.data?.code !== 'T002' || originalRequest._isRetry) {
+                endSession(error);
+                throw error;
             }
 
-                // [CASE 2] T001, T003, 그 외 401 : 유효하지 않은 토큰 -> 즉시 튕겨내기
-            // (서버에 logout 요청 보내지 않음! 어차피 403/401 뜸)
-            else {
-                console.warn("유효하지 않은 토큰(또는 기타 401), 강제 로그아웃 처리");
-
-                isRefreshing = false;
-                failedQueue = [];
-                localStorage.removeItem("accessToken");
-
-                redirectToLogin(window.location);
-
-                return Promise.reject(error);
-            }
+            originalRequest._isRetry = true;
+            if (originalRequest._legacyTokenVersion === tokenVersion) await refreshAccessToken();
+            if (originalRequest._legacySession !== sessionGeneration) throw error;
+            return apiClient(originalRequest);
         }
     );
 };
