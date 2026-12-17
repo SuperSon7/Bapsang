@@ -1,17 +1,12 @@
-import { insertRootComment } from '/src/features/comments/commentRenderer.js';
-import {createComment, deleteComment, updateComment} from "/src/features/comments/api/commentsApi.js";
-import {getComments} from "/src/features/comments/api/commentsApi.js";
+import { insertRootComment, renderCommentPage } from './commentRenderer.js';
+import { createPager } from '/src/shared/utils/cursorPaging.js';
 import { requireLogin, restoreCommentDraft } from '/src/features/auth/protectedAction.js';
-
-export function getCommentView() {
-    return { template: document.getElementById('comment-template'), viewerNickname: window.authStore.getNickname() };
-}
 
 /**
  * 댓글의 액션 버튼 클릭을 다루는 함수
  * @param event : 클릭이벤트
  * */
-export function handleCommentClick(event) {
+function handleCommentClick(event, postId, api) {
     const clickedElement = event.target;
 
     //"더보기(⁝)" 버튼을 눌렀는지 확인
@@ -20,7 +15,7 @@ export function handleCommentClick(event) {
         const menu = moreBtn.nextElementSibling;  //.moreBtn
         if (menu && menu.classList.contains('more-menu')) {
             // 다른 메뉴들 닫기
-            const allMenus = document.querySelectorAll('.more-menu.active');
+            const allMenus = event.currentTarget.querySelectorAll('.more-menu.active');
             allMenus.forEach(m => {
                 if (m !== menu) {
                     m.classList.remove('active');
@@ -35,7 +30,7 @@ export function handleCommentClick(event) {
     // 메뉴 외부 클릭 시 모든 메뉴 닫기
     const isMenuClick = clickedElement.closest('.more-menu') || clickedElement.closest('.more-btn');
     if (!isMenuClick) {
-        const allMenus = document.querySelectorAll('.more-menu.active');
+        const allMenus = event.currentTarget.querySelectorAll('.more-menu.active');
         allMenus.forEach(menu => menu.classList.remove('active'));
     }
 
@@ -45,12 +40,7 @@ export function handleCommentClick(event) {
         const commentLi = clickedElement.closest('li[data-comment-id]');
         const commentId = commentLi.dataset.commentId;
 
-        // URL에서 postId 가져오기
-        const path = window.location.pathname;
-        const parts = path.split('/');
-        const postId = parts.pop();
-
-        enterEditMode(postId, commentId, commentLi);
+        enterEditMode(postId, commentId, commentLi, api);
         return;
     }
 
@@ -60,12 +50,7 @@ export function handleCommentClick(event) {
         const commentLi = clickedElement.closest('li[data-comment-id]');
         const commentId = commentLi.dataset.commentId;
 
-        // URL에서 postId 가져오기
-        const path = window.location.pathname;
-        const parts = path.split('/');
-        const postId = parts.pop();
-
-        checkCommentDelete(postId, commentId, commentLi);
+        checkCommentDelete(postId, commentId, commentLi, api);
         return;
     }
 }
@@ -76,7 +61,7 @@ export function handleCommentClick(event) {
  * @param commentId : 댓글 ID
  * @param commentLi : 삭제할 댓글 DOM 요소
  */
-async function checkCommentDelete(postId, commentId, commentLi) {
+async function checkCommentDelete(postId, commentId, commentLi, api) {
     const confirmed = await window.toast.confirm(
         "댓글 삭제",
         "정말 삭제하시겠습니까?\n\n삭제한 댓글은 복구할 수 없습니다.",
@@ -85,7 +70,7 @@ async function checkCommentDelete(postId, commentId, commentLi) {
 
     if (confirmed) {
         try {
-            await deleteComment(postId, commentId);
+            await api.deleteComment(postId, commentId);
             if (commentLi.querySelector(':scope > .reply-list')?.children.length) {
                 commentLi.dataset.authorNickname = '';
                 commentLi.dataset.commentContent = '';
@@ -109,7 +94,7 @@ async function checkCommentDelete(postId, commentId, commentLi) {
  * @param commentId : 댓글 ID
  * @param commentLi : 수정할 댓글 DOM 요소
  */
-function enterEditMode(postId, commentId, commentLi) {
+function enterEditMode(postId, commentId, commentLi, api) {
     // 이미 수정 모드인 경우 무시
     if (commentLi.classList.contains('editing')) {
         return;
@@ -128,6 +113,7 @@ function enterEditMode(postId, commentId, commentLi) {
         moreMenu.classList.remove('active');
     }
 
+    const document = commentLi.ownerDocument;
     const textarea = document.createElement('textarea');
     textarea.className = 'comment-edit-textarea';
     textarea.value = originalContent;
@@ -148,7 +134,7 @@ function enterEditMode(postId, commentId, commentLi) {
     commentContentDiv.replaceChildren(textarea, actions);
 
     // 저장 버튼 이벤트
-    saveBtn.addEventListener('click', () => saveCommentEdit(postId, commentId, commentLi, textarea.value.trim(), originalContent));
+    saveBtn.addEventListener('click', () => saveCommentEdit(postId, commentId, commentLi, textarea.value.trim(), originalContent, api));
 
     // 취소 버튼 이벤트
     cancelBtn.addEventListener('click', () => cancelCommentEdit(commentLi, originalContent));
@@ -166,7 +152,7 @@ function enterEditMode(postId, commentId, commentLi) {
  * @param newContent : 새로운 댓글 내용
  * @param originalContent : 원본 댓글 내용
  */
-async function saveCommentEdit(postId, commentId, commentLi, newContent, originalContent) {
+async function saveCommentEdit(postId, commentId, commentLi, newContent, originalContent, api) {
     if (!newContent) {
         window.toast.warning('댓글 내용을 입력하세요.');
         return;
@@ -179,7 +165,7 @@ async function saveCommentEdit(postId, commentId, commentLi, newContent, origina
     }
 
     try {
-        const updatedComment = await updateComment(postId, commentId, newContent);
+        await api.updateComment(postId, commentId, newContent);
 
         // 수정 모드 종료
         commentLi.classList.remove('editing');
@@ -212,37 +198,57 @@ function cancelCommentEdit(commentLi, originalContent) {
     commentContentDiv.textContent = originalContent;
 }
 
-export function setupCommentForm(postId) {
-    const commentInput = document.getElementById('comment-input');
-    const commentSubmitBtn = document.getElementById('comment-submit-btn');
+export function mountComments(container, { postId, api, initialPage }) {
+    const list = container.querySelector('#comment-list');
+    const status = container.querySelector('#comment-status');
+    const button = container.querySelector('#comment-more');
+    const input = container.querySelector('#comment-input');
+    const submit = container.querySelector('#comment-submit-btn');
+    const template = container.ownerDocument.getElementById('comment-template');
+    const view = () => ({ template, viewerNickname: window.authStore.getNickname() });
 
-    if (!commentInput || !commentSubmitBtn) {
-        console.error('댓글 폼 요소 찾을 수 없음');
-        return;
-    }
-
-    restoreCommentDraft(postId, commentInput);
-    commentSubmitBtn.addEventListener('click', async e => {
-        if (!await requireLogin('댓글 작성', { postId, input: commentInput })) return;
-        const content =commentInput.value;
-        if(!content.trim()) {
+    list.addEventListener('click', event => handleCommentClick(event, postId, api));
+    container.querySelector('.comment-jump')?.addEventListener('click', () => input.focus());
+    restoreCommentDraft(postId, input);
+    submit.addEventListener('click', async () => {
+        if (!await requireLogin('댓글 작성', { postId, input })) return;
+        const content = input.value;
+        if (!content.trim()) {
             window.toast.warning('댓글 내용을 입력하세요');
             return;
         }
-
         try {
-            const newComment = await createComment(postId, content);
-
-            insertRootComment(document.getElementById('comment-list'), newComment, getCommentView(), { newest: true });
-            document.getElementById('comment-status').textContent = '';
-            //입력창 비우기
-            commentInput.value = '';
+            const created = await api.createComment(postId, content);
+            insertRootComment(list, created, view(), { newest: true });
+            status.textContent = '';
+            input.value = '';
             window.toast.success('댓글이 등록되었습니다.');
-
-        }catch (error) {
+        } catch (error) {
             console.log('댓글 등록 실패 :', error);
             window.toast.error('댓글 등록 실패, 재시도해주세요.');
         }
     });
 
+    const pager = createPager();
+    const append = items => {
+        renderCommentPage(list, status, items, view());
+    };
+    const load = async (page, options) => {
+        if (!pager.begin(options)) return;
+        button.disabled = true;
+        status.textContent = '댓글을 불러오는 중이에요…';
+        try {
+            const response = page ?? await api.getComments(postId, pager.cursor?.id, pager.cursor?.createdAt, 20);
+            pager.accept(response, append);
+            button.hidden = pager.state === 'done';
+            button.textContent = '댓글 더보기';
+        } catch {
+            pager.fail();
+            status.textContent = '댓글을 불러오지 못했어요. 다시 시도해 주세요.';
+            button.textContent = '댓글 다시 불러오기';
+            button.hidden = false;
+        } finally { button.disabled = false; }
+    };
+    button.addEventListener('click', () => load(undefined, { retry: true }));
+    load(initialPage);
 }

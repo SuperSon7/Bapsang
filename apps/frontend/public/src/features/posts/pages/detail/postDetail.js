@@ -1,10 +1,8 @@
-import { renderCommentPage } from '/src/features/comments/commentRenderer.js';
-import { createPager } from '/src/shared/utils/cursorPaging.js';
 import { normalizeApiError } from '/src/core/api/apiError.js';
-import { renderPost, setupPostActionListeners } from '/src/features/posts/pages/detail/post.js'
-import { getPost, getPosts} from "/src/features/posts/api/postApi.js";
-import { createComment, getComments } from "/src/features/comments/api/commentsApi.js";
-import { handleCommentClick, getCommentView, setupCommentForm } from "/src/features/posts/pages/detail/commentSection.js";
+import { renderPost } from '/src/features/posts/pages/detail/post.js'
+import { getPost } from "/src/features/posts/api/postApi.js";
+import * as commentsApi from '/src/features/comments/api/commentsApi.js';
+import { mountComments } from '/src/features/comments/commentController.js';
 import { like } from "/src/features/posts/api/interactionApi.js";
 import { requireLogin } from '/src/features/auth/protectedAction.js';
 document.addEventListener("DOMContentLoaded", function (){
@@ -131,13 +129,7 @@ async function initPage() {
         document.getElementById('post-status').hidden = true;
 
         setupLikeButton(post.postId, post.stats.isLiked, post.stats.likeCount);
-        setupCommentForm(postId);
-        document.getElementById('comment-list').addEventListener('click', handleCommentClick);
-        document.querySelector('.comment-jump').addEventListener('click', () => document.getElementById('comment-input').focus());
-        const commentListContainer = document.getElementById('comment-list');
-        setupCommentPaging(postId, commentData);
-
-
+        mountComments(document.getElementById('post-container'), { postId, api: commentsApi, initialPage: commentData });
     } catch (err) {
         console.error("페이지 로딩 실패:", err);
         document.getElementById('post-status').textContent = normalizeApiError(err, {
@@ -147,33 +139,4 @@ async function initPage() {
     }
 }
 
-function setupCommentPaging(postId, initialPage) {
-    const list = document.getElementById('comment-list');
-    const button = document.getElementById('comment-more');
-    const status = document.getElementById('comment-status');
-    const pager = createPager();
-    const append = items => {
-        renderCommentPage(list, status, items, getCommentView());
-    };
-    const load = async (page, options) => {
-        if (!pager.begin(options)) return;
-        button.disabled = true;
-        status.textContent = '댓글을 불러오는 중이에요…';
-        try {
-            const response = page ?? await getComments(postId, pager.cursor?.id, pager.cursor?.createdAt, 20);
-            pager.accept(response, append);
-            button.hidden = pager.state === 'done';
-            button.textContent = '댓글 더보기';
-        } catch {
-            pager.fail();
-            status.textContent = '댓글을 불러오지 못했어요. 다시 시도해 주세요.';
-            button.textContent = '댓글 다시 불러오기';
-            button.hidden = false;
-        } finally { button.disabled = false; }
-    };
-    button.addEventListener('click', () => load(undefined, { retry: true }));
-    load(initialPage);
-}
-
 initPage();
-
