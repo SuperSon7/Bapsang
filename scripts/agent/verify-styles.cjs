@@ -47,7 +47,28 @@ async function captureStates(browser, base, dir) {
             page.on('pageerror', error => errors.push(error.message));
             const capture = async (state, fullPage = false) => {
                 const file = `${state}-${width}.png`;
-                await page.screenshot({ path: path.join(dir, file), fullPage, animations: 'disabled', caret: 'hide' });
+                // Repaint after layout/overlays have settled. Opacity keeps the active element focused.
+                await page.evaluate(async () => {
+                    const root = document.documentElement;
+                    const original = root.style.opacity;
+                    const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+                    root.style.opacity = '0';
+                    await frame(); await frame();
+                    root.style.opacity = original;
+                    await frame(); await frame();
+                });
+                const options = { fullPage, animations: 'disabled', caret: 'hide' };
+                let previous = await page.screenshot(options);
+                // Wait for two identical paints before comparing different servers.
+                for (let attempt = 0; attempt < 5; attempt++) {
+                    const next = await page.screenshot(options);
+                    if (previous.equals(next)) {
+                        fs.writeFileSync(path.join(dir, file), next);
+                        break;
+                    }
+                    assert.ok(attempt < 4, file + ' did not settle');
+                    previous = next;
+                }
                 files.push(file);
             };
             try {
@@ -93,7 +114,7 @@ async function captureStates(browser, base, dir) {
 }
 
 (async () => {
-    const browser = await chromium.launch({ channel: 'msedge', headless: true });
+    const browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--disable-gpu'] });
     try {
         const candidate = path.join(output, 'candidate');
         const files = await captureStates(browser, process.env.UI_BASE || 'http://localhost:3388', candidate);
@@ -105,7 +126,7 @@ async function captureStates(browser, base, dir) {
                 const original = fs.readFileSync(path.join(baseline, name));
                 if (!original.equals(fs.readFileSync(path.join(candidate, name)))) differences.push(name);
             }
-            assert.deepEqual(differences, [], 'PNG files differ. Compare the saved images.');
+            assert.equal(differences.length, 0, 'PNG files differ: ' + differences.join(', '));
             console.log(`PASS: ${files.length} matching PNG pairs at 375 and 1440px`);
         } else { console.log(`PASS: ${files.length} page and interaction captures at 375 and 1440px`); }
     } finally { await browser.close(); }
