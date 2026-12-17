@@ -40,6 +40,7 @@ const fs = require('node:fs');
             await page.locator('#title').fill('a'.repeat(100)); await page.locator('#content').fill('보존할 내용');
             await submit.click();
             assert.equal(await submit.isDisabled(), true);
+            await submit.evaluate(button => button.form.requestSubmit());
             await page.waitForFunction(() => document.querySelector('.editor-status').textContent.includes('저장하지 못'));
             assert.equal(await page.locator('#content').inputValue(), '보존할 내용');
             assert.equal(writes, 1);
@@ -57,10 +58,28 @@ const fs = require('node:fs');
                 await page.waitForTimeout(350);
                 await page.locator('#remove-new-image').click();
                 assert.equal(await page.locator('#new-image-preview').isVisible(), false);
+
+                let reads = 0;
+                await page.route('**/api/v1/posts/1', route => {
+                    if (route.request().method() !== 'GET') return route.fallback();
+                    reads++;
+                    return route.fulfill({ status: 503, json: {} });
+                });
+                await page.reload();
+                await page.waitForFunction(() => document.querySelector('.editor-status')?.textContent.includes('불러오지 못'));
+                assert.equal(reads, 1);
+                assert.equal(await submit.isDisabled(), true);
+                await page.locator('#title').fill('저장 차단 확인');
+                await page.locator('#content').fill('조회 실패 후에도 유효한 입력');
+                await submit.evaluate(button => button.form.requestSubmit());
+                assert.equal(await submit.isDisabled(), true);
+                assert.equal(await page.locator('.editor-status').textContent(),
+                    '레시피를 불러오지 못했어요. 새로고침해 다시 시도해 주세요.');
+                assert.equal(writes, 1);
             }
             assert.deepEqual(errors, []);
             await page.close();
         }
-        console.log('PASS: 16 editor captures, whitespace validation, first-error focus, pending submit, failed-save preservation, image preview cancel');
+        console.log('PASS: 16 editor captures, whitespace validation, first-error focus, one write during duplicate submit, failed-save preservation, image preview cancel, failed initial read blocks writes');
     } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
