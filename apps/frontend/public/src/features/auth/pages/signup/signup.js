@@ -1,3 +1,4 @@
+import { normalizeApiError } from '/src/core/api/apiError.js';
 import { getPresignTempUrl, uploadToS3 } from "/src/shared/utils/imageApi.js"
 import { signup, emailCheck, nicknameCheck } from "/src/features/auth/api/authApi.js";
 import { renderImagePreview, isFileSizeValid } from "/src/shared/utils/fileUtils.js";
@@ -211,9 +212,8 @@ document.getElementById('signup').addEventListener('submit', async (event) => {
                 presignedUrl = presignedData.presignedUrl;
                 profileImageKey = presignedData.objectKey;
             } catch (serverError) {
-                console.error('Presigned URL 요청 실패:', serverError);
+                console.error('Presigned URL 요청 실패:', normalizeApiError(serverError));
                 hideLoading();
-                // TODO: serverError.response.data.message 처럼 좀 더 구체적으로
                 window.toast.error('이미지 업로드 준비에 실패했습니다. (파일 크기/타입 확인)');
                 return;
             }
@@ -224,7 +224,7 @@ document.getElementById('signup').addEventListener('submit', async (event) => {
                 await uploadToS3(presignedUrl, imageFile);
 
             } catch (error) {
-                console.error('이미지 업로드 실패:', error);
+                console.error('이미지 업로드 실패:', normalizeApiError(error));
                 hideLoading();
                 window.toast.error('이미지 업로드 오류, 다시 시도해 주세요.');
                 return; // 회원가입 중단
@@ -241,7 +241,7 @@ document.getElementById('signup').addEventListener('submit', async (event) => {
             window.location.href = '/login';
         }, 1500);
     } catch (error) {
-        console.error('회원가입 실패:', error);
+        console.error('회원가입 실패:', normalizeApiError(error));
         hideLoading();
         window.toast.error('회원가입에 실패했습니다.');
     }

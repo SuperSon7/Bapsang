@@ -1,3 +1,4 @@
+import { normalizeApiError } from '/src/core/api/apiError.js';
 import { renderPost, setupPostActionListeners } from '/src/features/posts/pages/detail/post.js'
 import { getPost, getPosts} from "/src/features/posts/api/postApi.js";
 import { createComment, getComments } from "/src/features/comments/api/commentsApi.js";
@@ -137,9 +138,10 @@ async function initPage() {
 
     } catch (err) {
         console.error("페이지 로딩 실패:", err);
-        document.getElementById('post-status').textContent = err.response?.status === 404
-            ? '찾을 수 없는 레시피예요. 삭제되었거나 주소가 바뀌었을 수 있어요.'
-            : '레시피를 불러오지 못했어요. 페이지를 새로고침해 주세요.';
+        document.getElementById('post-status').textContent = normalizeApiError(err, {
+            notFound: '찾을 수 없는 레시피예요. 삭제되었거나 주소가 바뀌었을 수 있어요.',
+            default: '레시피를 불러오지 못했어요. 페이지를 새로고침해 주세요.',
+        }).message;
     }
 }
 

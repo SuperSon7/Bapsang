@@ -1,3 +1,4 @@
+import { normalizeApiError } from '/src/core/api/apiError.js';
 import { creatPost } from "/src/features/posts/api/postApi.js";
 import { getPresignUrl, uploadToS3 } from "/src/shared/utils/imageApi.js"
 import { renderImagePreview, isFileSizeValid } from "/src/shared/utils/fileUtils.js";
@@ -61,9 +62,8 @@ document.getElementById('post-form').addEventListener('submit', async (event) =>
                 presignedUrl = presignedData.presignedUrl;
                 postImageKey = presignedData.objectKey;
             } catch (serverError) {
-                console.error('Presigned URL 요청 실패:', serverError);
+                console.error('Presigned URL 요청 실패:', normalizeApiError(serverError));
                 hideLoading();
-                // TODO: serverError.response.data.message 처럼 좀 더 구체적으로
                 window.toast.error('이미지 업로드 준비에 실패했습니다. (파일 크기/타입 확인)');
                 editor.message('사진 업로드 준비에 실패했어요. 입력은 보존되어 있어요. 다시 시도해 주세요.');
                 return;
@@ -77,7 +77,7 @@ document.getElementById('post-form').addEventListener('submit', async (event) =>
                 await uploadToS3(presignedUrl, imageFile);
 
             } catch (error) {
-                console.error('이미지 업로드 실패:', error);
+                console.error('이미지 업로드 실패:', normalizeApiError(error));
                 hideLoading();
                 window.toast.error('이미지 업로드 오류, 다시 시도해 주세요.');
                 editor.message('사진 업로드에 실패했어요. 입력은 보존되어 있어요. 다시 시도해 주세요.');
@@ -104,7 +104,7 @@ document.getElementById('post-form').addEventListener('submit', async (event) =>
         }, 1000);
 
     } catch (error) {
-        console.log(error);
+        console.error(normalizeApiError(error));
         hideLoading();
         window.toast.error('게시글 생성에 실패하였습니다.');
         editor.message('저장하지 못했어요. 입력은 보존되어 있어요. 다시 시도해 주세요.');

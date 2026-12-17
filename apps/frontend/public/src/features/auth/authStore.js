@@ -15,7 +15,7 @@ const localReady = localMode ? import('/src/features/auth/authSession.js').then(
         catch { location.replace('/login?reason=managed'); }
     } else if (path === '/post' || /^\/post\/[^/]+\/edit$/.test(path) || path.startsWith('/user/')
         || /\/features\/(posts\/pages\/(create|edit)|user\/pages)\//.test(path)) {
-        if (!localSession?.getAccessToken()) module.goToLogin();
+        if (!module.isAuthenticated()) module.goToLogin();
     }
 }) : Promise.resolve();
 window.authStore = {
@@ -106,10 +106,7 @@ window.authStore = {
      * @returns {boolean} 로그인 여부
      */
     isAuthenticated: function() {
-        if (localMode) return Boolean(localSession?.getAccessToken());
-        const token = localStorage.getItem('accessToken');
-        const user = this.getUser();
-        return !!(token && user);
+        return Boolean(this.getAccessToken());
     },
 
     /**

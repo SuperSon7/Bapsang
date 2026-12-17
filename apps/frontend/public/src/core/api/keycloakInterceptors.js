@@ -1,8 +1,10 @@
+import { genericApiErrorMessage, normalizeApiError, loginReasonForError } from './apiError.js';
 import { authSession, authReady, goToLogin } from '/src/features/auth/authSession.js';
 
 // Never pass Axios config/headers to UI logging: they contain the bearer token.
 function publicError(error) {
-    const safe = new Error('요청을 완료하지 못했습니다.');
+    const safe = new Error(genericApiErrorMessage);
+    if (['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT'].includes(error.code)) safe.code = error.code;
     if (error.response) safe.response = { status: error.response.status, data: {
         code: error.response.data?.code, errorCode: error.response.data?.errorCode,
     } };
@@ -42,10 +44,10 @@ export function setupKeycloakInterceptors(client, { keycloakAudience } = {}) {
     client.interceptors.response.use(
         response => response.config.returnFullResponse ? response : response.data,
         async error => {
-            if (!firstParty || error.response?.status !== 401) throw publicError(error);
+            const normalized = normalizeApiError(error);
+            if (!firstParty || normalized.kind !== 'auth') throw publicError(error);
             const original = error.config;
-            const code = error.response.data?.code || error.response.data?.errorCode;
-            if (code === 'T002' && original && !original._isRetry) {
+            if (normalized.code === 'T002' && original && !original._isRetry) {
                 original._isRetry = true;
                 try {
                     const sentToken = (original.headers.Authorization || original.headers.authorization || '').replace(/^Bearer /, '');
@@ -60,7 +62,7 @@ export function setupKeycloakInterceptors(client, { keycloakAudience } = {}) {
                 }
             }
             // D6 is pending: retain forced-login semantics, including E401-1.
-            goToLogin(code === 'T004' ? 'unlinked' : code === 'E401-1' ? 'ownership' : 'session');
+            goToLogin(loginReasonForError(normalized));
             throw publicError(error);
         },
     );

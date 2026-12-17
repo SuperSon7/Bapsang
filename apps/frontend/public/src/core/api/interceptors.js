@@ -81,7 +81,7 @@ export const setupInterceptors = (apiClient, options) => {
                 return Promise.reject(error);
             }
 
-            if (originalRequest._legacySession !== sessionGeneration) throw error;
+            if (originalRequest?._legacySession !== sessionGeneration) throw error;
             if (error.response.data?.code !== 'T002' || originalRequest._isRetry) {
                 endSession(error);
                 throw error;
