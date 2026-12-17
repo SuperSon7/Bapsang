@@ -1,3 +1,4 @@
+import { renderFeedCard } from '/src/features/posts/feed/feedCard.js';
 import { createPager } from '/src/shared/utils/cursorPaging.js';
 import { getPosts } from "/src/features/posts/api/postApi.js";
 
@@ -28,65 +29,14 @@ moreButton.addEventListener('click', () => loadNextPage());
 const emptyAction = document.getElementById('empty-action');
 retryButton.addEventListener('click', () => loadNextPage({ retry: true }));
 
-/**
- * 게시글 DOM 요소를 생성합니다
- * @param {Object} post - 게시글 데이터
- * @returns {DocumentFragment} 생성된 게시글 DOM 조각
- */
 function createPostElement(post) {
-    const postFragment = postTemplate.content.cloneNode(true);
-
-    // 요소 탐색
-    const postCardInner = postFragment.querySelector('.post-card-inner');
-    const cardImage = postFragment.querySelector('.card-image');
-    const viewNumber = postFragment.querySelector('.view-number');
-    const categoryBadge = postFragment.querySelector('.category-badge');
-    const cardTitle = postFragment.querySelector('.card-title');
-    const cardExcerpt = postFragment.querySelector('.card-excerpt');
-    const authorAvatar = postFragment.querySelector('.author-avatar');
-    const authorName = postFragment.querySelector('.author-name');
-    const likeCount = postFragment.querySelector('.like-count');
-    const commentCount = postFragment.querySelector('.comment-count');
-
-    // 데이터 채우기
-    postCardInner.dataset.postId = post.postId;
-
-    const imageUrl = post.postImageUrl || '';
-    if (imageUrl) cardImage.src = imageUrl;
-    else cardImage.parentElement.hidden = true;
-    cardImage.alt = post.title;
-
-    // 조회수
-    viewNumber.textContent = post.stats.viewCount;
-
-    const category = post.category || '';
-    categoryBadge.textContent = category;
-    categoryBadge.hidden = !category;
-
-    // 제목
-    cardTitle.textContent = post.title;
-
-    const excerpt = post.excerpt || '';
-    cardExcerpt.textContent = excerpt;
-    cardExcerpt.hidden = !excerpt;
-
-    // 작성자
-    const avatarUrl = post.author.authorProfileUrl || DEFAULT_AVATAR;
-    authorAvatar.src = avatarUrl;
-    authorAvatar.alt = post.author.nickname;
-    authorName.textContent = post.author.nickname;
-
-    // 통계
-    likeCount.textContent = post.stats.likeCount;
-    commentCount.textContent = post.stats.commentCount;
-
-    // 카드 클릭 이벤트 - 모달 열기
-    postCardInner.addEventListener('click', () => {
-        modalOpener = postCardInner;
-        openModal(post, imageUrl, category, excerpt, avatarUrl);
+    const card = renderFeedCard(postTemplate, post);
+    const opener = card.querySelector('.post-card-inner');
+    opener.addEventListener('click', () => {
+        modalOpener = opener;
+        openModal(post, post.postImageUrl || '', post.category || '', post.excerpt || '', post.author.authorProfileUrl || DEFAULT_AVATAR);
     });
-
-    return postFragment;
+    return card;
 }
 
 /**
