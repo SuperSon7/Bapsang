@@ -7,18 +7,9 @@ import { redirectToLogin } from './returnPath.js';
  * 사용법: 보호가 필요한 HTML 페이지에서 이 스크립트를 import
  * <script type="module" src="/src/features/auth/authGuard.js"></script>
  */
-import { localAuthEnabled, authReady, authSession, goToLogin } from './authSession.js';
-(async function() {
-    if (localAuthEnabled) {
-        await authReady;
-        if (!authSession?.getAccessToken()) goToLogin();
-        return;
-    }
-    // 로컬 스토리지에서 액세스 토큰 확인
-    const accessToken = localStorage.getItem("accessToken");
-
-    // 토큰이 없으면 (로그인하지 않은 경우)
-    if (!accessToken) {
-        redirectToLogin(window.location);
-    }
-})();
+import { localAuthEnabled, authReady, isAuthenticated, goToLogin } from './authSession.js';
+if (localAuthEnabled) await authReady;
+if (!isAuthenticated()) {
+    if (localAuthEnabled) goToLogin();
+    else redirectToLogin(window.location);
+}

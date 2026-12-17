@@ -9,7 +9,7 @@ const source = name => fs.readFileSync(`public/src/features/auth/${name}.js`, 'u
 
 function bootstrap({ path = '/user/me', status = 200, code, enabled = true } = {}) {
     const values = new Map([['accessToken', 'obsolete'], ['currentUser', '{}']]);
-    const storage = { removeItem: k => values.delete(k), getItem: k => values.get(k), setItem: (k,v) => values.set(k,v) };
+    const storage = { removeItem: k => values.delete(k), getItem: jest.fn(k => values.get(k)), setItem: (k,v) => values.set(k,v) };
     const location = { origin: 'http://localhost:3000', pathname: path, search: '', replace: jest.fn(), reload: jest.fn() };
     const session = { ready: Promise.resolve(true), getAccessToken: () => 'memory-access', clear: jest.fn(), isLoggingOut: () => false };
     const user = { id: 'local-id', nickname: 'SyntheticA' };
@@ -21,8 +21,8 @@ function bootstrap({ path = '/user/me', status = 200, code, enabled = true } = {
         .replace("import('/auth/keycloak.js')", 'Promise.resolve({default: KeycloakMock})');
     const context = { normalizeApiError, loginReasonForError, window, location, localStorage: storage, sessionStorage: storage, URLSearchParams,
         fetch, KeycloakMock: function() {}, createKeycloakSession: () => session };
-    const module = vm.runInNewContext(`${script}\n({authReady,goToLogin});`, context);
-    return { ...module, window, location, values, session, fetch, listeners, user };
+    const module = vm.runInNewContext(`${script}\n({authReady,goToLogin,isAuthenticated});`, context);
+    return { ...module, window, location, values, storage, session, fetch, listeners, user };
 }
 
 test('new documents restore identity before authenticated page consumers run; no persisted tokens', async () => {
@@ -87,8 +87,8 @@ test.each([false, true])('edit page preserves the local authentication redirect 
     const getPost = jest.fn().mockRejectedValue({ response: { status: 401 } });
     const alert = jest.fn();
     const window = { LOCAL_AUTH: {}, location: { href: '/login?reason=session' },
-        authStore: { ready: Promise.resolve(), isAuthenticated: () => authenticated } };
-    const run = vm.runInNewContext(`${init}\ninitPage`, { window, getPost, postId: 'synthetic', alert, console });
+        authStore: { ready: Promise.resolve() } };
+    const run = vm.runInNewContext(`${init}\ninitPage`, { window, isAuthenticated: () => authenticated, getPost, postId: 'synthetic', alert, console });
     await run();
     expect(alert).not.toHaveBeenCalled();
     expect(window.location.href).toBe('/login?reason=session');
@@ -96,7 +96,7 @@ test.each([false, true])('edit page preserves the local authentication redirect 
 });
 
 test.each(['/post/', '/post/123/edit/', '/user/me/'])('local protected route %s waits for restoration and redirects if absent', async pathname => {
-    const module = { authReady: Promise.resolve(false), authSession: { getAccessToken: () => null }, goToLogin: jest.fn() };
+    const module = { authReady: Promise.resolve(false), isAuthenticated: () => false, authSession: { getAccessToken: () => null }, goToLogin: jest.fn() };
     const window = { LOCAL_AUTH: {} };
     const script = source('authStore').replace("import('/src/features/auth/authSession.js')", 'Promise.resolve(module)');
     vm.runInNewContext(script, { window, module, location: { pathname }, console });
@@ -111,3 +111,22 @@ test.each([[401, 'E401-1', 'session'], [503, null, 'unavailable']])(
         expect(f.location.replace.mock.calls[0][0]).toContain('reason=' + reason);
     }
 );
+
+test('legacy authentication follows the token even before the profile is cached', async () => {
+    const f = bootstrap({ enabled: false });
+    await f.authReady;
+    f.values.delete('currentUser');
+    expect(f.isAuthenticated()).toBe(true);
+    f.values.delete('accessToken');
+    expect(f.isAuthenticated()).toBe(false);
+});
+
+test('Keycloak authentication follows only the live adapter even with stale legacy storage', async () => {
+    const f = bootstrap();
+    await f.authReady;
+    expect(f.isAuthenticated()).toBe(true);
+    f.values.set('accessToken', 'stale-fixture');
+    f.session.getAccessToken = () => null;
+    expect(f.isAuthenticated()).toBe(false);
+    expect(f.storage.getItem).not.toHaveBeenCalled();
+});

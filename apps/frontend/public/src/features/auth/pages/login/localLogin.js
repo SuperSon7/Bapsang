@@ -1,4 +1,4 @@
-import { authReady, authSession, goToLogin } from '/src/features/auth/authSession.js';
+import { authReady, authSession, goToLogin, isAuthenticated } from '/src/features/auth/authSession.js';
 import { getUser } from '/src/features/user/api/userApi.js';
 
 export async function initializeLocalLogin() {
@@ -25,7 +25,7 @@ export async function initializeLocalLogin() {
     await authReady;
     await window.authStore.ready;
     if (location.pathname === '/auth/callback') {
-        if (!authSession?.getAccessToken()) { goToLogin(); return; }
+        if (!isAuthenticated()) { goToLogin(); return; }
         try {
             window.authStore.setUser(await getUser());
             location.replace(authSession.returnPath());

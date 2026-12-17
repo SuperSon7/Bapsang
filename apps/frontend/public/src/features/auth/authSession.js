@@ -31,6 +31,10 @@ export const authReady = localAuthEnabled ? (async () => {
     return authenticated;
 })().catch(() => { authSession?.clear(); return false; }) : Promise.resolve(false);
 
+export function isAuthenticated() {
+    return Boolean(localAuthEnabled ? authSession?.getAccessToken() : localStorage.getItem('accessToken'));
+}
+
 export function goToLogin(reason = 'session') {
     if (loginRedirectStarted || authSession?.isLoggingOut()) return;
     loginRedirectStarted = true;

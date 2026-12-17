@@ -1,3 +1,4 @@
+import { isAuthenticated } from '/src/features/auth/authSession.js';
 import { getPost, updatePost } from "/src/features/posts/api/postApi.js";
 import { getPresignUrl, uploadToS3 } from "/src/shared/utils/imageApi.js";
 import { renderImagePreview, isFileSizeValid } from "/src/shared/utils/fileUtils.js";
@@ -29,7 +30,7 @@ let newImageFile = null; // 새로 업로드할 이미지 파일
 async function initPage() {
     if (window.LOCAL_AUTH) {
         await window.authStore.ready;
-        if (!window.authStore.isAuthenticated()) return;
+        if (!isAuthenticated()) return;
     }
     try {
         // 기존 게시글 데이터 가져오기

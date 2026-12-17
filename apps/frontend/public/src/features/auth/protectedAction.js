@@ -1,3 +1,5 @@
+import { isAuthenticated } from './authSession.js';
+
 let pendingDialog = false;
 const promptStyle = document.createElement('link');
 promptStyle.rel = 'stylesheet';
@@ -15,7 +17,7 @@ export function restoreCommentDraft(postId, input) {
 
 export async function requireLogin(action, { postId, input, returnPath } = {}) {
     await window.authStore?.ready;
-    if (window.authStore?.isAuthenticated()) return true;
+    if (isAuthenticated()) return true;
     if (pendingDialog) return false;
     pendingDialog = true;
     const opener = document.activeElement;

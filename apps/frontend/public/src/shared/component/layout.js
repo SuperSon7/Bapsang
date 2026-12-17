@@ -1,7 +1,7 @@
 import { logout } from "/src/features/auth/api/authApi.js";
 import { getUser } from "/src/features/user/api/userApi.js";
 import { requireLogin } from '/src/features/auth/protectedAction.js';
-import { localAuthEnabled, authReady, authSession } from '/src/features/auth/authSession.js';
+import { localAuthEnabled, authReady, authSession, isAuthenticated } from '/src/features/auth/authSession.js';
 
     // Initialize all functionality
     fetchLayoutAndInitialize();
@@ -76,7 +76,7 @@ async function handleAuthUIState() {
 
     // Normal handling for other pages based on authentication status
 
-    if (window.authStore && window.authStore.isAuthenticated()) {
+    if (window.authStore && isAuthenticated()) {
         loggedInView.style.display = 'flex';
         loggedOutView.style.display = 'none';
         await loadUserProfile();
