@@ -86,9 +86,10 @@ export const authStore = {
     },
 
     /**
-     * Store a legacy access token; local mode delegates to its adapter.
+     * Store a nonempty legacy access token in localStorage.
      * @param {string} token
      * @returns {void}
+     * @throws {Error} In local Keycloak mode, calling this setter throws because tokens stay in adapter memory.
      */
     setAccessToken: function(token) {
         if (localAuthEnabled) throw new Error('Local tokens are managed in memory by Keycloak');
