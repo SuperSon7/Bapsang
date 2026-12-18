@@ -93,12 +93,7 @@ public class PostService {
     private PostSummaryResponse toPostSummaryResponse(Post post) {
         String postId = post.getId();
 
-        String profileImageKey = post.getUser().getProfileImageKey();
-        String authorImageUrl = null;
-
-        if (profileImageKey != null && !profileImageKey.isBlank()) {
-            authorImageUrl = s3Service.createPresignedGetUrl(profileImageKey);
-        }
+        String authorImageUrl = s3Service.createPresignedGetUrlIfPresent(post.getUser().getProfileImageKey());
 
         return new PostSummaryResponse(
                 postId,
@@ -213,12 +208,7 @@ public class PostService {
         PostContent content = post.getPostContent();
         User user = post.getUser();
 
-        String profileImageKey = user.getProfileImageKey();
-        String authorProfileUrl = null;
-
-        if (profileImageKey != null && !profileImageKey.isBlank()) {
-            authorProfileUrl = s3Service.createPresignedGetUrl(profileImageKey);
-        }
+        String authorProfileUrl = s3Service.createPresignedGetUrlIfPresent(user.getProfileImageKey());
 
         String postId = post.getId();
         return new PostDetailResponse(

@@ -85,6 +85,13 @@ public class S3Service implements StorageService {
         );
     }
 
+    public String createPresignedGetUrlIfPresent(String objectKey) {
+        if (objectKey == null || objectKey.isBlank()) {
+            return null;
+        }
+        return createPresignedGetUrl(objectKey);
+    }
+
     /**
      * S3 파일 조회/디운로드용 presigned GET URL 생성하는 메서드
      * @param objectKey 가져올 파일의 오브젝트 키
