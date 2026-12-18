@@ -25,10 +25,15 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.SliceImpl;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
 import java.util.List;
 import java.util.Optional;
@@ -47,8 +52,8 @@ class CommentServiceTest {
     @Mock
     private PostRepository postRepository;
 
-    @Mock
-    private S3Service s3Service;
+    @Spy
+    private S3Service s3Service = new S3Service(mock(S3Presigner.class));
 
     private CommentService commentService;
 
@@ -445,6 +450,70 @@ class CommentServiceTest {
         assertThat(deletedComment.content()).isEqualTo("삭제된 댓글입니다.");
         assertThat(deletedComment.author()).isNull();
         assertThat(deletedComment.status()).isEqualTo(CommentStatus.DELETED);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = "  ")
+    @DisplayName("활성 댓글의 작성자 사진 키가 비어 있으면 서명 없이 닉네임과 null URL을 반환한다")
+    void getComments_withoutAuthorPhoto(String key) {
+        User author = User.createUser("guest-author", "밥상친구", key);
+        Comment root = CommentFixture.rootComment(post, author);
+
+        CommentResponse item = readThread(root, List.of());
+
+        assertThat(item.author()).isEqualTo(new CommentResponse.Author("밥상친구", null));
+        verify(s3Service, never()).createPresignedGetUrl(nullable(String.class));
+    }
+
+    @Test
+    @DisplayName("삭제된 부모의 작성자를 읽지 않고 활성 답글의 순서와 작성자 사진을 보존한다")
+    void getComments_withDeletedParentAndActiveReplies() {
+        User deletedAuthor = User.createUser("former-author", "원글쓴이", "profiles/deleted.png");
+        Comment root = spy(CommentFixture.rootComment(post, deletedAuthor));
+        root.softDelete();
+        String photoKey = " profiles/rice.png ";
+        String signedUrl = "https://images.example.test/signed-rice";
+        Comment first = replyBy("reply-z", root, User.createUser("first", "누룽지", photoKey));
+        Comment second = replyBy("reply-a", root, User.createUser("second", "숭늉", null));
+        doReturn(signedUrl).when(s3Service).createPresignedGetUrl(photoKey);
+
+        CommentResponse item = readThread(root, List.of(first, second));
+
+        assertThat(item.status()).isEqualTo(CommentStatus.DELETED);
+        assertThat(item.author()).isNull();
+        assertThat(item.replyCount()).isEqualTo(2);
+        assertThat(item.replies()).extracting(CommentResponse::commentId).containsExactly("reply-z", "reply-a");
+        assertThat(item.replies()).allSatisfy(reply -> {
+            assertThat(reply.parentId()).isEqualTo(root.getId());
+            assertThat(reply.status()).isEqualTo(CommentStatus.ACTIVE);
+        });
+        assertThat(item.replies()).extracting(CommentResponse::author).containsExactly(
+                new CommentResponse.Author("누룽지", signedUrl), new CommentResponse.Author("숭늉", null));
+        verify(root, never()).getUser();
+        verify(s3Service).createPresignedGetUrl(photoKey);
+        verify(s3Service).createPresignedGetUrl(nullable(String.class));
+    }
+
+    private CommentResponse readThread(Comment root, List<Comment> replies) {
+        PageRequest page = PageRequest.of(0, 10);
+        when(postRepository.findById(post.getId())).thenReturn(Optional.of(post));
+        when(commentRepository.findTopLevelComments(post.getId(), null, null, page))
+                .thenReturn(new SliceImpl<>(List.of(root), page, false));
+        when(commentRepository.findRepliesByCommentGroupIn(List.of(root.getCommentGroup()))).thenReturn(replies);
+        return commentService.getComments(post.getId(), null, null, page.getPageSize()).items().getFirst();
+    }
+
+    private Comment replyBy(String id, Comment parent, User author) {
+        return Comment.builder()
+                .id(id)
+                .post(post)
+                .user(author)
+                .parentId(parent.getId())
+                .depth(parent.getDepth() + 1)
+                .commentGroup(parent.getCommentGroup())
+                .content("답글")
+                .build();
     }
 
     private Comment comment(String id, String parentId, int depth, String commentGroup, String content) {
