@@ -85,12 +85,7 @@ public class CommentTreeAssembler {
         }
 
         User user = comment.getUser();
-        String profileImageKey = user.getProfileImageKey();
-        String authorProfileUrl = null;
-
-        if (profileImageKey != null && !profileImageKey.isBlank()) {
-            authorProfileUrl = s3Service.createPresignedGetUrl(profileImageKey);
-        }
+        String authorProfileUrl = s3Service.createPresignedGetUrlIfPresent(user.getProfileImageKey());
 
         return new CommentResponse.Author(
                 user.getNickname(),
