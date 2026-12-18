@@ -43,9 +43,7 @@ public class UserService {
     public UserResponse getUserInfo(User user) {
         String key = user.getProfileImageKey();
         String email = authService.getEmailFromUserId(user.getId());
-        String presignedGetUrl = (key != null && !key.isBlank())
-                ? s3Service.createPresignedGetUrl(key)
-                : null;
+        String presignedGetUrl = s3Service.createPresignedGetUrlIfPresent(key);
         return new UserResponse(user.getNickname(), email, presignedGetUrl);
     }
 
