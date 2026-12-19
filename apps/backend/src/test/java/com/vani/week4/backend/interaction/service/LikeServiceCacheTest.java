@@ -1,14 +1,21 @@
 package com.vani.week4.backend.interaction.service;
 
+import com.vani.week4.backend.interaction.entity.Like;
+import com.vani.week4.backend.interaction.entity.UserPostLikeId;
 import com.vani.week4.backend.interaction.repository.LikeRepository;
 import com.vani.week4.backend.post.repository.PostRepository;
+import com.vani.week4.backend.support.fixture.PostFixture;
+import com.vani.week4.backend.support.fixture.UserFixture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
@@ -57,5 +64,38 @@ class LikeServiceCacheTest {
 
         verify(likes).countByUserPostLikeIdPostId(POST_ID);
         verify(values).set(KEY, 2);
+    }
+
+    @Test
+    void sequentialTogglesKeepMembershipAndCachedCountInStep() {
+        var a = UserFixture.user("member-a", "가");
+        var b = UserFixture.user("member-b", "나");
+        var aLike = new UserPostLikeId(a.getId(), POST_ID);
+        var bLike = new UserPostLikeId(b.getId(), POST_ID);
+        Set<UserPostLikeId> rows = new HashSet<>();
+        when(posts.findById(POST_ID)).thenReturn(Optional.of(PostFixture.post(POST_ID, a)));
+        when(likes.existsById(any())).thenAnswer(call -> rows.contains(call.getArgument(0)));
+        when(likes.save(any(Like.class))).thenAnswer(call -> {
+            Like like = call.getArgument(0);
+            rows.add(like.getUserPostLikeId());
+            return like;
+        });
+        doAnswer(call -> rows.remove(call.getArgument(0))).when(likes).deleteById(any());
+        when(values.increment(anyString())).thenAnswer(call -> cache.merge(call.getArgument(0), 1L, Long::sum));
+        when(values.decrement(anyString())).thenAnswer(call -> cache.merge(call.getArgument(0), -1L, Long::sum));
+        cache.put(KEY, 0L);
+
+        service.toggleLike(a, POST_ID);
+        assertThat(rows).containsExactly(aLike);
+        assertThat(cache.get(KEY)).isEqualTo(1L);
+        service.toggleLike(b, POST_ID);
+        assertThat(rows).containsExactlyInAnyOrder(aLike, bLike);
+        assertThat(cache.get(KEY)).isEqualTo(2L);
+        service.toggleLike(a, POST_ID);
+        assertThat(rows).containsExactly(bLike);
+        assertThat(cache.get(KEY)).isEqualTo(1L);
+        service.toggleLike(b, POST_ID);
+        assertThat(rows).isEmpty();
+        assertThat(cache.get(KEY)).isZero();
     }
 }
