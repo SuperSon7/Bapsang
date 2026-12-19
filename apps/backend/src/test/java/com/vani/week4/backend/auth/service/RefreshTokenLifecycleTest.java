@@ -7,6 +7,8 @@ import com.vani.week4.backend.auth.entity.Auth;
 import com.vani.week4.backend.auth.entity.ProviderType;
 import com.vani.week4.backend.auth.repository.AuthRepository;
 import com.vani.week4.backend.auth.security.JwtTokenProvider;
+import com.vani.week4.backend.global.ErrorCode;
+import com.vani.week4.backend.global.exception.InvalidTokenException;
 import com.vani.week4.backend.support.fixture.UserFixture;
 import com.vani.week4.backend.user.entity.User;
 import com.vani.week4.backend.user.repository.UserRepository;
@@ -29,6 +31,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
 @Tag("unit")
@@ -98,5 +101,36 @@ class RefreshTokenLifecycleTest {
 
         assertAccessForUser(next.accessToken());
         assertCurrentRefresh(next.refreshToken());
+    }
+
+    @Test
+    void rotationStoresADifferentValidRefreshAndIssuesAccess() {
+        String previous = login().refreshToken();
+
+        TokenResponse rotated = service.reissueTokens(previous);
+
+        assertAccessForUser(rotated.accessToken());
+        assertThat(previous.equals(rotated.refreshToken())).as("refresh replaced").isFalse();
+        Claims refresh = tokens.parse(rotated.refreshToken()).getBody();
+        assertThat(refresh.getSubject()).isEqualTo(user.getId());
+        assertThat(refresh.get("typ", String.class)).isEqualTo("refresh");
+        assertCurrentRefresh(rotated.refreshToken());
+    }
+
+    @Test
+    void reusingPreviousRefreshLeavesCurrentRefreshUsable() {
+        String previous = login().refreshToken();
+        String current = service.reissueTokens(previous).refreshToken();
+
+        assertUnauthorized(previous);
+
+        assertCurrentRefresh(current);
+        assertCurrentRefresh(service.reissueTokens(current).refreshToken());
+    }
+
+    private void assertUnauthorized(String refresh) {
+        InvalidTokenException rejected = assertThrows(InvalidTokenException.class,
+                () -> service.reissueTokens(refresh));
+        assertThat(rejected.getErrorCode()).isEqualTo(ErrorCode.UNAUTHORIZED);
     }
 }
