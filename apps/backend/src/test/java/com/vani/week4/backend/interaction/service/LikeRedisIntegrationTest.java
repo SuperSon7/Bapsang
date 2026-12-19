@@ -1,0 +1,108 @@
+package com.vani.week4.backend.interaction.service;
+
+import com.github.f4b6a3.ulid.UlidCreator;
+import com.vani.week4.backend.global.config.RedisConfig;
+import com.vani.week4.backend.interaction.entity.Like;
+import com.vani.week4.backend.interaction.entity.UserPostLikeId;
+import com.vani.week4.backend.interaction.repository.LikeRepository;
+import com.vani.week4.backend.post.batch.LikeSyncScheduler;
+import com.vani.week4.backend.post.entity.Post;
+import com.vani.week4.backend.post.repository.PostRepository;
+import com.vani.week4.backend.support.fixture.PostFixture;
+import com.vani.week4.backend.support.fixture.UserFixture;
+import com.vani.week4.backend.user.entity.User;
+import com.vani.week4.backend.user.repository.UserRepository;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.charset.StandardCharsets;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@DataJpaTest
+@Import({RedisConfig.class, LikeService.class, LikeSyncScheduler.class})
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
+class LikeRedisIntegrationTest {
+    @Autowired UserRepository users;
+    @Autowired PostRepository posts;
+    @Autowired LikeRepository likes;
+    @Autowired LikeService service;
+    @Autowired LikeSyncScheduler scheduler;
+    @Autowired @Qualifier("likesRedisTemplate") RedisTemplate<String, Object> cache;
+    @Autowired @Qualifier("redisLikesConnectionFactory") LettuceConnectionFactory connections;
+
+    private User a;
+    private User b;
+    private Post post;
+    private String key;
+
+    @BeforeEach
+    void createFixtures() {
+        assertThat(connections.getDatabase()).isEqualTo(1);
+        a = users.saveAndFlush(UserFixture.user(UlidCreator.getUlid().toString(), "가"));
+        b = users.saveAndFlush(UserFixture.user(UlidCreator.getUlid().toString(), "나"));
+        post = posts.saveAndFlush(PostFixture.post(UlidCreator.getUlid().toString(), a));
+        key = "post:like:" + post.getId();
+        assertThat(cache.hasKey(key)).isFalse();
+    }
+
+    @AfterEach
+    void removeTestKey() {
+        if (key != null) {
+            cache.delete(key);
+        }
+    }
+
+    @Test
+    void restoredRedisCountTracksCommittedAddsAndCancellations() {
+        likes.saveAndFlush(new Like(b, post));
+        assertThat(service.getLikeCount(post.getId())).isEqualTo(1);
+        assertCounts(1);
+        assertThat(service.getLikeCount(post.getId())).isEqualTo(1);
+
+        service.toggleLike(a, post.getId());
+        assertCounts(2);
+        assertThat(likes.existsById(new UserPostLikeId(a.getId(), post.getId()))).isTrue();
+        service.toggleLike(b, post.getId());
+        assertCounts(1);
+        assertThat(likes.existsById(new UserPostLikeId(b.getId(), post.getId()))).isFalse();
+        service.toggleLike(a, post.getId());
+        assertCounts(0);
+    }
+
+    @Test
+    void schedulerCommitsCachedCountAndLeavesUncachedPostUntouched() {
+        Post uncached = PostFixture.post(UlidCreator.getUlid().toString(), b);
+        uncached.updateLikeCount(5);
+        posts.saveAndFlush(uncached);
+        likes.saveAndFlush(new Like(a, post));
+        likes.saveAndFlush(new Like(b, post));
+        assertThat(service.getLikeCount(post.getId())).isEqualTo(2);
+        assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isZero();
+        assertThat(cache.hasKey("post:like:" + uncached.getId())).isFalse();
+
+        scheduler.synLikeCount();
+
+        // The scheduler transaction has committed; these repository reads open new transactions.
+        assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isEqualTo(2);
+        assertThat(posts.findById(uncached.getId()).orElseThrow().getLikeCount()).isEqualTo(5);
+        assertCounts(2);
+    }
+
+    private void assertCounts(int expected) {
+        assertThat(likes.countByUserPostLikeIdPostId(post.getId())).isEqualTo(expected);
+        try (var connection = connections.getConnection()) {
+            byte[] stored = connection.stringCommands().get(key.getBytes(StandardCharsets.UTF_8));
+            assertThat(stored).isEqualTo(Integer.toString(expected).getBytes(StandardCharsets.UTF_8));
+        }
+    }
+}
