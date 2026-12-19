@@ -1,22 +1,15 @@
 package com.vani.week4.backend.user.service;
 
-import com.vani.week4.backend.auth.dto.request.SignUpRequest;
 import com.vani.week4.backend.auth.service.AuthService;
 import com.vani.week4.backend.infra.S3.S3Service;
 import com.vani.week4.backend.user.dto.WithdrawRequest;
-import com.vani.week4.backend.auth.entity.Auth;
-import com.vani.week4.backend.auth.entity.ProviderType;
 import com.vani.week4.backend.global.ErrorCode;
-import com.vani.week4.backend.global.exception.AuthNotFoundException;
-import com.vani.week4.backend.global.exception.InvalidPasswordException;
 import com.vani.week4.backend.global.exception.UserNotFoundException;
 import com.vani.week4.backend.user.dto.UserResponse;
 import com.vani.week4.backend.user.dto.UserUpdateRequest;
 import com.vani.week4.backend.user.entity.User;
 import com.vani.week4.backend.user.entity.UserStatus;
 import com.vani.week4.backend.user.repository.UserRepository;
-import lombok.RequiredArgsConstructor;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,10 +22,10 @@ public class UserService {
     private final UserRepository userRepository;
     private final AuthService authService;
     private final S3Service s3Service;
-    //순환참조 해결용
+
     protected UserService(
             UserRepository userRepository,
-            @Lazy AuthService authService,
+            AuthService authService,
             S3Service s3Service
     ) {
         this.userRepository = userRepository;
@@ -59,17 +52,6 @@ public class UserService {
         if (request.profileImageKey() != null) {
             user.updateProfileImageKey(request.profileImageKey());
         }
-    }
-
-    @Transactional
-    public User createUser(String userId, SignUpRequest signUpRequest) {
-        User user = User.createUser(
-                userId,
-                signUpRequest.nickname(),
-                signUpRequest.profileImageKey()
-        );
-        userRepository.save(user);
-        return user;
     }
 
     /**
