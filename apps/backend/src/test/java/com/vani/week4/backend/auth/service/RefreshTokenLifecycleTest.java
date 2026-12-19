@@ -12,7 +12,6 @@ import com.vani.week4.backend.global.exception.InvalidTokenException;
 import com.vani.week4.backend.support.fixture.UserFixture;
 import com.vani.week4.backend.user.entity.User;
 import com.vani.week4.backend.user.repository.UserRepository;
-import com.vani.week4.backend.user.service.UserService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.Jwts;
@@ -62,7 +61,7 @@ class RefreshTokenLifecycleTest {
             return null;
         }).when(values).set(anyString(), anyString(), any(Duration.class));
         when(redis.delete(anyString())).thenAnswer(call -> stored.remove(call.getArgument(0)) != null);
-        service = new AuthService(accounts, users, tokens, passwords, redis, mock(UserService.class));
+        service = new AuthService(accounts, users, tokens, passwords, redis);
         when(users.findById(user.getId())).thenReturn(Optional.of(user));
     }
 

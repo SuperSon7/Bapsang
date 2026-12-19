@@ -12,7 +12,6 @@ import com.vani.week4.backend.global.exception.*;
 import com.vani.week4.backend.user.dto.PasswordUpdateRequest;
 import com.vani.week4.backend.user.entity.User;
 import com.vani.week4.backend.user.repository.UserRepository;
-import com.vani.week4.backend.user.service.UserService;
 import io.jsonwebtoken.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -39,7 +38,6 @@ public class AuthService {
     private final JwtTokenProvider jwtTokenProvider;
     private final PasswordEncoder passwordEncoder;
     private final RedisTemplate<String,String> redisTemplate;
-    private final UserService userService;
     /**
      * 회원가입을 진행하는 메서드
      * @param signUpRequest : 회원가입 정보(이메일, 비밀번호, 닉네임, 프로필 이미지 url)
@@ -52,7 +50,8 @@ public class AuthService {
         // User 생성 요청
         String userId = UlidCreator.getUlid().toString();
 
-        User user = userService.createUser(userId, signUpRequest);
+        User user = User.createUser(userId, signUpRequest.nickname(), signUpRequest.profileImageKey());
+        userRepository.save(user);
 
         //Auth 생성 요청
         Auth auth = Auth.ceateAuth(
