@@ -14,6 +14,8 @@ import com.vani.week4.backend.user.entity.User;
 import com.vani.week4.backend.user.repository.UserRepository;
 import com.vani.week4.backend.user.service.UserService;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,7 +26,9 @@ import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Base64;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -126,6 +130,34 @@ class RefreshTokenLifecycleTest {
 
         assertCurrentRefresh(current);
         assertCurrentRefresh(service.reissueTokens(current).refreshToken());
+    }
+
+    @Test
+    void expiredRefreshIsRejectedEvenWhenItIsStillStored() {
+        Instant expiredAt = Instant.parse("2020-01-15T00:00:00Z");
+        String expired = Jwts.builder()
+                .setSubject(user.getId()).claim("typ", "refresh").setId(UUID.randomUUID().toString())
+                .setIssuedAt(Date.from(expiredAt.minus(Duration.ofDays(14))))
+                .setExpiration(Date.from(expiredAt))
+                .signWith(Keys.hmacShaKeyFor(Base64.getDecoder().decode(signingKey)), SignatureAlgorithm.HS256)
+                .compact();
+        stored.put(user.getId(), expired);
+
+        assertThrows(ExpiredJwtException.class, () -> tokens.parse(expired));
+        assertUnauthorized(expired);
+        assertCurrentRefresh(expired);
+    }
+
+    @Test
+    void logoutRemovesStoredRefreshAndPreventsFurtherRefresh() {
+        String current = login().refreshToken();
+        assertCurrentRefresh(current);
+
+        service.deleteToken(current);
+
+        assertThat(stored.containsKey(user.getId())).isFalse();
+        assertUnauthorized(current);
+        assertThat(stored.containsKey(user.getId())).isFalse();
     }
 
     private void assertUnauthorized(String refresh) {
