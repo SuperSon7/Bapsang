@@ -385,16 +385,22 @@ class LikeRedisIntegrationTest {
         assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isEqualTo(2);
     }
 
-    @Test
-    void batchOverlappingAWriterOnlyPublishesACommittedCount() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void batchOnlyBlocksWriterForTheCurrentPost(boolean earlierPost) throws Exception {
         service.toggleLike(a, post.getId());
+        String laterId = "Z" + post.getId().substring(1);
+        if (earlierPost) {
+            posts.saveAndFlush(PostFixture.post(laterId, a));
+            cache.opsForValue().set("post:like:" + laterId, 0);
+        }
         var locked = new CountDownLatch(1);
         var resume = new CountDownLatch(1);
         var batching = new ThreadLocal<Boolean>();
         MethodInterceptor holdBatchLock = call -> {
             Object result = call.proceed();
             if (Boolean.TRUE.equals(batching.get()) && call.getMethod().getName().equals("lockForLikeUpdate")
-                    && post.getId().equals(call.getArguments()[0])) {
+                    && (earlierPost ? laterId : post.getId()).equals(call.getArguments()[0])) {
                 locked.countDown();
                 if (!resume.await(12, TimeUnit.SECONDS)) throw new AssertionError("batch lock timeout");
             }
@@ -409,12 +415,20 @@ class LikeRedisIntegrationTest {
                 try { scheduler.synLikeCount(); } finally { batching.remove(); }
             });
             assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
-            var toggle = workers.submit(() -> service.toggleLike(b, post.getId()));
+            var toggle = workers.submit(() -> {
+                long start = System.nanoTime();
+                service.toggleLike(b, post.getId());
+                return (System.nanoTime() - start) / 1000;
+            });
             awaitCompletionOrLock(toggle);
-            assertThat(toggle.isDone()).isFalse();
+            boolean completedBeforeRelease = toggle.isDone();
+            if (!completedBeforeRelease) Thread.sleep(250); // controlled delay after observing a real DB lock
             resume.countDown();
             batch.get(12, TimeUnit.SECONDS);
-            toggle.get(12, TimeUnit.SECONDS);
+            long micros = toggle.get(12, TimeUnit.SECONDS);
+            System.out.printf("REVIEW_BATCH earlier=%b beforeRelease=%b committed=1 elapsed_us=%d%n",
+                    earlierPost, completedBeforeRelease, micros);
+            assertThat(completedBeforeRelease).isEqualTo(earlierPost);
             assertCounts(2);
             assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isOne();
             scheduler.synLikeCount();
@@ -423,7 +437,7 @@ class LikeRedisIntegrationTest {
             resume.countDown();
             workers.shutdownNow();
             try { assertThat(workers.awaitTermination(12, TimeUnit.SECONDS)).isTrue(); }
-            finally { proxy.removeAdvice(holdBatchLock); }
+            finally { proxy.removeAdvice(holdBatchLock); cache.delete("post:like:" + laterId); }
         }
     }
 
