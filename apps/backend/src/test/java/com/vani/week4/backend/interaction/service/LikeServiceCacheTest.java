@@ -1,10 +1,8 @@
 package com.vani.week4.backend.interaction.service;
 
-import com.vani.week4.backend.interaction.entity.Like;
 import com.vani.week4.backend.interaction.entity.UserPostLikeId;
 import com.vani.week4.backend.interaction.repository.LikeRepository;
 import com.vani.week4.backend.post.repository.PostRepository;
-import com.vani.week4.backend.support.fixture.PostFixture;
 import com.vani.week4.backend.support.fixture.UserFixture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -75,14 +73,11 @@ class LikeServiceCacheTest {
         var aLike = new UserPostLikeId(a.getId(), POST_ID);
         var bLike = new UserPostLikeId(b.getId(), POST_ID);
         Set<UserPostLikeId> rows = new HashSet<>();
-        when(posts.findById(POST_ID)).thenReturn(Optional.of(PostFixture.post(POST_ID, a)));
-        when(likes.existsById(any())).thenAnswer(call -> rows.contains(call.getArgument(0)));
-        when(likes.save(any(Like.class))).thenAnswer(call -> {
-            Like like = call.getArgument(0);
-            rows.add(like.getUserPostLikeId());
-            return like;
-        });
-        doAnswer(call -> rows.remove(call.getArgument(0))).when(likes).deleteById(any());
+        when(posts.lockForLikeUpdate(POST_ID)).thenReturn(Optional.of(POST_ID));
+        when(likes.removeMembership(anyString(), anyString())).thenAnswer(call ->
+                rows.remove(new UserPostLikeId(call.getArgument(0), call.getArgument(1))) ? 1 : 0);
+        doAnswer(call -> rows.add(new UserPostLikeId(call.getArgument(0), call.getArgument(1))))
+                .when(likes).addMembership(anyString(), anyString());
         when(values.increment(anyString())).thenAnswer(call -> cache.merge(call.getArgument(0), 1L, Long::sum));
         when(values.decrement(anyString())).thenAnswer(call -> cache.merge(call.getArgument(0), -1L, Long::sum));
         cache.put(KEY, 0L);
@@ -108,7 +103,7 @@ class LikeServiceCacheTest {
     @Test
     void coldToggleCountsOnceBeforeSavingAndIncrementsOnce() {
         var user = UserFixture.user();
-        when(posts.findById(POST_ID)).thenReturn(Optional.of(PostFixture.post(POST_ID, user)));
+        when(posts.lockForLikeUpdate(POST_ID)).thenReturn(Optional.of(POST_ID));
         when(likes.countByUserPostLikeIdPostId(POST_ID)).thenReturn(2);
 
         service.toggleLike(user, POST_ID);
@@ -117,7 +112,7 @@ class LikeServiceCacheTest {
         calls.verify(values).get(KEY);
         calls.verify(likes).countByUserPostLikeIdPostId(POST_ID);
         calls.verify(values).setIfAbsent(KEY, 2);
-        calls.verify(likes).save(any(Like.class));
+        calls.verify(likes).addMembership(user.getId(), POST_ID);
         calls.verify(values).increment(KEY);
         calls.verifyNoMoreInteractions();
     }

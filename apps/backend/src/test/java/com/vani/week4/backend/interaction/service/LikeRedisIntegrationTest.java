@@ -199,15 +199,19 @@ class LikeRedisIntegrationTest {
                 finally { isFirst.remove(); }
             });
             assertThat(firstPaused.await(10, TimeUnit.SECONDS)).isTrue();
-            var secondRequest = workers.submit(() -> service.toggleLike(second, post.getId()));
+            var secondRequest = workers.submit(() -> {
+                long start = System.nanoTime();
+                service.toggleLike(second, post.getId());
+                return (System.nanoTime() - start) / 1000;
+            });
             // Release A when B has either committed on the old path or reached an actual database lock.
             awaitCompletionOrLock(secondRequest);
             long release = System.nanoTime();
             releaseFirst.countDown();
             first.get(12, TimeUnit.SECONDS);
-            secondRequest.get(12, TimeUnit.SECONDS);
-            System.out.printf("LIKE_WAIT initial=%b same=%b release-to-completion-us=%d%n",
-                    initiallyLiked, sameMember, (System.nanoTime() - release) / 1000);
+            long secondMicros = secondRequest.get(12, TimeUnit.SECONDS);
+            System.out.printf("LIKE_WAIT initial=%b same=%b second-us=%d release-to-completion-us=%d%n",
+                    initiallyLiked, sameMember, secondMicros, (System.nanoTime() - release) / 1000);
         } finally {
             releaseFirst.countDown();
             workers.shutdownNow();

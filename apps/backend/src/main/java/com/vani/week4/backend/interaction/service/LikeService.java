@@ -2,10 +2,7 @@ package com.vani.week4.backend.interaction.service;
 
 import com.vani.week4.backend.global.ErrorCode;
 import com.vani.week4.backend.global.exception.PostNotFoundException;
-import com.vani.week4.backend.interaction.entity.Like;
-import com.vani.week4.backend.interaction.entity.UserPostLikeId;
 import com.vani.week4.backend.interaction.repository.LikeRepository;
-import com.vani.week4.backend.post.entity.Post;
 import com.vani.week4.backend.post.repository.PostRepository;
 import com.vani.week4.backend.user.entity.User;
 import lombok.extern.slf4j.Slf4j;
@@ -45,17 +42,16 @@ public class LikeService {
 
         String userId = user.getId();
 
-        Post post = postRepository.findById(postId)
+        // A post has a lockable row even when the first like does not exist yet.
+        postRepository.lockForLikeUpdate(postId)
                 .orElseThrow(() -> new PostNotFoundException(ErrorCode.RESOURCE_NOT_FOUND));
         log.info("좋아요 처리중 {} ", userId);
         counts.prepareForToggle(postId);
 
-        UserPostLikeId likeId = new UserPostLikeId(userId, postId);
-        if (likeRepository.existsById(likeId)){
-            likeRepository.deleteById(likeId);
+        if (likeRepository.removeMembership(userId, postId) == 1) {
             counts.decrement(postId);
         } else {
-            likeRepository.save(new Like(user, post));
+            likeRepository.addMembership(userId, postId);
             counts.increment(postId);
         }
     }
