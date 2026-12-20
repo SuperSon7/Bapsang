@@ -34,6 +34,10 @@ import org.aopalliance.intercept.MethodInterceptor;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.aop.framework.Advised;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -48,6 +52,7 @@ class LikeRedisIntegrationTest {
     @Autowired LikeSyncScheduler scheduler;
     @Autowired EntityManagerFactory entityManagers;
     @Autowired DataSource dataSource;
+    @Autowired TransactionTemplate tx;
     @Autowired @Qualifier("likesRedisTemplate") RedisTemplate<String, Object> cache;
     @Autowired @Qualifier("redisLikesConnectionFactory") LettuceConnectionFactory connections;
 
@@ -242,6 +247,77 @@ class LikeRedisIntegrationTest {
             }
             assertThat(request.isDone()).as("second writer completed or reached a database lock").isTrue();
         }
+    }
+
+    @Test
+    void rollbackOfOneMemberLeavesOnlyTheOtherCommittedToggle() {
+        cache.opsForValue().set(key, 0);
+        tx.executeWithoutResult(status -> {
+            service.toggleLike(a, post.getId());
+            status.setRollbackOnly();
+        });
+        assertCounts(0);
+        service.toggleLike(b, post.getId());
+        assertCounts(1);
+        scheduler.synLikeCount();
+        assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isEqualTo(1);
+    }
+
+    @Test
+    void delayedCommitNotificationAndOverlappingBatchDoNotReplayAnOldDelta() throws Exception {
+        cache.opsForValue().set(key, 0);
+        var committed = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var worker = Executors.newSingleThreadExecutor();
+        try {
+            var first = worker.submit(() -> tx.executeWithoutResult(status -> {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override public void afterCommit() {
+                        committed.countDown();
+                        try {
+                            if (!release.await(12, TimeUnit.SECONDS)) throw new AssertionError("delivery timeout");
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            throw new AssertionError(e);
+                        }
+                    }
+                });
+                service.toggleLike(a, post.getId());
+            }));
+            try {
+                assertThat(committed.await(10, TimeUnit.SECONDS)).isTrue();
+                assertThat(likes.countByUserPostLikeIdPostId(post.getId())).isOne();
+                assertThat(cache.opsForValue().get(key)).isEqualTo("0");
+                service.toggleLike(b, post.getId());
+                assertCounts(2);
+                scheduler.synLikeCount();
+            } finally {
+                release.countDown();
+            }
+            first.get(12, TimeUnit.SECONDS);
+            assertCounts(2);
+            assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isEqualTo(2);
+        } finally {
+            release.countDown();
+            worker.shutdownNow();
+            assertThat(worker.awaitTermination(12, TimeUnit.SECONDS)).isTrue();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void committedWriteWithUnavailableRedisIsRepairedByNextBatch(boolean warm) {
+        if (warm) cache.opsForValue().set(key, 0);
+        connections.stop();
+        try {
+            service.toggleLike(a, post.getId());
+            assertThat(likes.countByUserPostLikeIdPostId(post.getId())).isOne();
+        } finally {
+            connections.start();
+        }
+        scheduler.synLikeCount();
+        assertCounts(1);
+        assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isOne();
     }
 
     private void assertCounts(int expected) {
