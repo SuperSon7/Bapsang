@@ -30,7 +30,7 @@ public interface CommentRepository extends JpaRepository<Comment,String> {
     Slice<Comment> findTopLevelComments(
             @Param("postId") String postId,
             @Param("cursorCreatedAt")LocalDateTime cursorCreatedAt,
-            @Param("cursorId") String CursorId,
+            @Param("cursorId") String cursorId,
             Pageable pageable
             );
 
@@ -39,6 +39,6 @@ public interface CommentRepository extends JpaRepository<Comment,String> {
             "JOIN FETCH c.user " +
             "WHERE c.commentGroup IN :commentGroups " +
             "AND c.parentId IS NOT NULL " +
-            "ORDER BY c.commentGroup ASC, c.createdAt ASC")
+            "ORDER BY c.commentGroup ASC, c.createdAt ASC, c.id ASC")
     List<Comment> findRepliesByCommentGroupIn(@Param("commentGroups") List<String> commentGroups);
 }
