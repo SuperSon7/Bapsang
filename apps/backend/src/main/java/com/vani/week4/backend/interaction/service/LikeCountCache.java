@@ -5,6 +5,8 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 
+import java.util.Set;
+
 @Component
 public class LikeCountCache {
     private static final String KEY_PREFIX = "post:like:";
@@ -19,9 +21,9 @@ public class LikeCountCache {
 
     int getLikeCount(String postId) {
         String key = KEY_PREFIX + postId;
-        Object value = redis.opsForValue().get(key);
-        if (value != null) {
-            return Integer.parseInt(value.toString());
+        Integer countInCache = readByKey(key);
+        if (countInCache != null) {
+            return countInCache;
         }
         int count = likes.countByUserPostLikeIdPostId(postId);
         redis.opsForValue().set(key, count);
@@ -44,5 +46,18 @@ public class LikeCountCache {
 
     void decrement(String postId) {
         redis.opsForValue().decrement(KEY_PREFIX + postId);
+    }
+
+    Set<String> keys() {
+        return redis.keys(KEY_PREFIX + "*");
+    }
+
+    String postIdFromKey(String key) {
+        return key.substring(KEY_PREFIX.length());
+    }
+
+    Integer readByKey(String key) {
+        Object value = redis.opsForValue().get(key);
+        return value == null ? null : Integer.parseInt(value.toString());
     }
 }

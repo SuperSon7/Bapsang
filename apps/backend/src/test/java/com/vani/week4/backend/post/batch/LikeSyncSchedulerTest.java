@@ -1,5 +1,8 @@
 package com.vani.week4.backend.post.batch;
 
+import com.vani.week4.backend.interaction.repository.LikeRepository;
+import com.vani.week4.backend.interaction.service.LikeCountCache;
+import com.vani.week4.backend.interaction.service.LikeCountSynchronizer;
 import com.vani.week4.backend.post.repository.PostRepository;
 import com.vani.week4.backend.support.fixture.PostFixture;
 import com.vani.week4.backend.support.fixture.UserFixture;
@@ -18,7 +21,8 @@ import static org.mockito.Mockito.*;
 class LikeSyncSchedulerTest {
     private final RedisTemplate<String, Object> redis = mock();
     private final PostRepository posts = mock(PostRepository.class);
-    private final LikeSyncScheduler scheduler = new LikeSyncScheduler(redis, posts);
+    private final LikeCountCache counts = new LikeCountCache(mock(LikeRepository.class), redis);
+    private final LikeSyncScheduler scheduler = new LikeSyncScheduler(new LikeCountSynchronizer(counts, posts));
 
     @Test
     void noKeysSkipsDatabaseWork() {

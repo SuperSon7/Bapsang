@@ -12,6 +12,8 @@ import com.vani.week4.backend.support.fixture.PostFixture;
 import com.vani.week4.backend.support.fixture.UserFixture;
 import com.vani.week4.backend.user.entity.User;
 import com.vani.week4.backend.user.repository.UserRepository;
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,8 +30,8 @@ import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@DataJpaTest
-@Import({RedisConfig.class, LikeCountCache.class, LikeService.class, LikeSyncScheduler.class})
+@DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
+@Import({RedisConfig.class, LikeCountCache.class, LikeService.class, LikeCountSynchronizer.class, LikeSyncScheduler.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class LikeRedisIntegrationTest {
     @Autowired UserRepository users;
@@ -37,6 +39,7 @@ class LikeRedisIntegrationTest {
     @Autowired LikeRepository likes;
     @Autowired LikeService service;
     @Autowired LikeSyncScheduler scheduler;
+    @Autowired EntityManagerFactory entityManagers;
     @Autowired @Qualifier("likesRedisTemplate") RedisTemplate<String, Object> cache;
     @Autowired @Qualifier("redisLikesConnectionFactory") LettuceConnectionFactory connections;
 
@@ -139,6 +142,26 @@ class LikeRedisIntegrationTest {
         assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isEqualTo(2);
         assertThat(posts.findById(uncached.getId()).orElseThrow().getLikeCount()).isEqualTo(5);
         assertCounts(2);
+    }
+
+    @Test
+    void twoCachedPostsAreSynchronizedInOneCommittedDatabaseTransaction() {
+        Post second = posts.saveAndFlush(PostFixture.post(UlidCreator.getUlid().toString(), b));
+        String secondKey = "post:like:" + second.getId();
+        var statistics = entityManagers.unwrap(SessionFactory.class).getStatistics();
+        try {
+            cache.opsForValue().set(key, 3);
+            cache.opsForValue().set(secondKey, 4);
+            long commitsBeforeSync = statistics.getSuccessfulTransactionCount();
+
+            scheduler.synLikeCount();
+
+            assertThat(statistics.getSuccessfulTransactionCount() - commitsBeforeSync).isEqualTo(1);
+            assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isEqualTo(3);
+            assertThat(posts.findById(second.getId()).orElseThrow().getLikeCount()).isEqualTo(4);
+        } finally {
+            cache.delete(secondKey);
+        }
     }
 
     private void assertCounts(int expected) {
