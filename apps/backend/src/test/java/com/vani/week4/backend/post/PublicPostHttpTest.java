@@ -14,6 +14,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -28,13 +29,14 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequest;
 
 import java.net.URI;
 import java.util.List;
+import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -63,7 +65,8 @@ class PublicPostHttpTest {
     void setUp() throws Exception {
         var signed = mock(PresignedGetObjectRequest.class);
         when(signed.url()).thenReturn(URI.create(IMAGE).toURL());
-        when(signer.presignGetObject(any(java.util.function.Consumer.class))).thenReturn(signed);
+        when(signer.presignGetObject(ArgumentMatchers.<Consumer<GetObjectPresignRequest.Builder>>any()))
+                .thenReturn(signed);
         User author = User.createUser("internal-author", "author", "users/internal-author/profile/photo.png");
         reader = UserFixture.user("internal-reader", "reader");
         em.persist(author);
@@ -130,6 +133,7 @@ class PublicPostHttpTest {
                 .generateAccessToken(reader.getId(), reader.getUserRole());
         rejected(get(path).header("Authorization", "Bearer " + expired)
                 .cookie(new Cookie("accessToken", token)), "T002");
+        rejected(get(path).cookie(new Cookie("accessToken", "")), "T003");
         rejected(get(path).cookie(new Cookie("accessToken", "invalid")), "T003");
         rejected(get(path).header("Authorization", "Bearer " + token + "invalid"), "T003");
         rejected(get(path).header("Authorization", "Bearer "), "T003");
