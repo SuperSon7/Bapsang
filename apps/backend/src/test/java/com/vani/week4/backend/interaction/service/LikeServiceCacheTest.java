@@ -97,5 +97,6 @@ class LikeServiceCacheTest {
         service.toggleLike(b, POST_ID);
         assertThat(rows).isEmpty();
         assertThat(cache.get(KEY)).isZero();
+        verify(likes, never()).countByUserPostLikeIdPostId(anyString());
     }
 }

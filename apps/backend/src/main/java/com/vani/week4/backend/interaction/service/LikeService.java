@@ -39,7 +39,6 @@ public class LikeService {
         this.likesRedisTemplate = template;
     }
 
-    //TODO 레디스와 DB 동기화 오류 문제 있음 캐시가 비었을 경우 다시 DB에서 가져와서 쓰는 로직이 없음
     /**
      * 게시글의 좋아요를 토글
      * 이미 좋아요 했다면 취소, 좋아요하지 않았다면 좋아요합니다.
@@ -53,15 +52,21 @@ public class LikeService {
         Post post = postRepository.findById(postId)
                 .orElseThrow(() -> new PostNotFoundException(ErrorCode.RESOURCE_NOT_FOUND));
         log.info("좋아요 처리중 {} ", userId);
-        //이미 좋아요 했다면 삭제, 안했으면 좋아요
-        //레디스에 카운트 캐싱
-        //키는 텍스트로 가독성 향상
-        if (likeRepository.existsById(new UserPostLikeId(userId, postId))){
-            likeRepository.deleteById(new UserPostLikeId(userId, postId));
-            likesRedisTemplate.opsForValue().decrement(LIKE_COUNT_KEY_PREFIX + postId);
+        String redisKey = LIKE_COUNT_KEY_PREFIX + postId;
+        var counts = likesRedisTemplate.opsForValue();
+        if (counts.get(redisKey) == null) {
+            // 관계 변경 전의 수를 복구해야 이번 토글이 한 번만 반영된다.
+            int countBeforeToggle = likeRepository.countByUserPostLikeIdPostId(postId);
+            counts.setIfAbsent(redisKey, countBeforeToggle);
+        }
+
+        UserPostLikeId likeId = new UserPostLikeId(userId, postId);
+        if (likeRepository.existsById(likeId)){
+            likeRepository.deleteById(likeId);
+            counts.decrement(redisKey);
         } else {
             likeRepository.save(new Like(user, post));
-            likesRedisTemplate.opsForValue().increment(LIKE_COUNT_KEY_PREFIX + postId);
+            counts.increment(redisKey);
         }
     }
 
