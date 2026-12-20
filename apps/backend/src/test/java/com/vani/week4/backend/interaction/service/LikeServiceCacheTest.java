@@ -40,7 +40,7 @@ class LikeServiceCacheTest {
             cache.put(call.getArgument(0), count.longValue());
             return null;
         }).when(values).set(anyString(), any());
-        service = new LikeService(likes, posts, redis);
+        service = new LikeService(likes, posts, new LikeCountCache(likes, redis));
     }
 
     @Test
@@ -50,6 +50,7 @@ class LikeServiceCacheTest {
 
         assertThat(service.getLikeCount(POST_ID)).isEqualTo(7);
 
+        verify(values).get(KEY);
         verify(likes, never()).countByUserPostLikeIdPostId(anyString());
         verify(values, never()).set(anyString(), any());
     }
@@ -63,6 +64,7 @@ class LikeServiceCacheTest {
         assertThat(service.getLikeCount(POST_ID)).isEqualTo(2);
 
         verify(likes).countByUserPostLikeIdPostId(POST_ID);
+        verify(values, times(2)).get(KEY);
         verify(values).set(KEY, 2);
     }
 
@@ -97,6 +99,26 @@ class LikeServiceCacheTest {
         service.toggleLike(b, POST_ID);
         assertThat(rows).isEmpty();
         assertThat(cache.get(KEY)).isZero();
+        verify(values, times(4)).get(KEY);
+        verify(values, times(2)).increment(KEY);
+        verify(values, times(2)).decrement(KEY);
         verify(likes, never()).countByUserPostLikeIdPostId(anyString());
+    }
+
+    @Test
+    void coldToggleCountsOnceBeforeSavingAndIncrementsOnce() {
+        var user = UserFixture.user();
+        when(posts.findById(POST_ID)).thenReturn(Optional.of(PostFixture.post(POST_ID, user)));
+        when(likes.countByUserPostLikeIdPostId(POST_ID)).thenReturn(2);
+
+        service.toggleLike(user, POST_ID);
+
+        var calls = inOrder(values, likes);
+        calls.verify(values).get(KEY);
+        calls.verify(likes).countByUserPostLikeIdPostId(POST_ID);
+        calls.verify(values).setIfAbsent(KEY, 2);
+        calls.verify(likes).save(any(Like.class));
+        calls.verify(values).increment(KEY);
+        calls.verifyNoMoreInteractions();
     }
 }
