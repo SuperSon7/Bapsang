@@ -29,7 +29,7 @@ import java.nio.charset.StandardCharsets;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DataJpaTest
-@Import({RedisConfig.class, LikeService.class, LikeSyncScheduler.class})
+@Import({RedisConfig.class, LikeCountCache.class, LikeService.class, LikeSyncScheduler.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class LikeRedisIntegrationTest {
     @Autowired UserRepository users;

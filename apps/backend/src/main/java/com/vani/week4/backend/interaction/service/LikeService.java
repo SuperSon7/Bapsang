@@ -9,8 +9,6 @@ import com.vani.week4.backend.post.entity.Post;
 import com.vani.week4.backend.post.repository.PostRepository;
 import com.vani.week4.backend.user.entity.User;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,20 +21,18 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 @Service
 public class LikeService {
-    private static final String LIKE_COUNT_KEY_PREFIX = "post:like:";
-
     private final LikeRepository likeRepository;
     private final PostRepository postRepository;
-    private final RedisTemplate<String, Object> likesRedisTemplate;
+    private final LikeCountCache counts;
 
     protected LikeService(
             LikeRepository likeRepository,
             PostRepository postRepository,
-            @Qualifier("likesRedisTemplate")RedisTemplate<String, Object> template
+            LikeCountCache counts
         ) {
         this.likeRepository = likeRepository;
         this.postRepository = postRepository;
-        this.likesRedisTemplate = template;
+        this.counts = counts;
     }
 
     /**
@@ -52,21 +48,15 @@ public class LikeService {
         Post post = postRepository.findById(postId)
                 .orElseThrow(() -> new PostNotFoundException(ErrorCode.RESOURCE_NOT_FOUND));
         log.info("좋아요 처리중 {} ", userId);
-        String redisKey = LIKE_COUNT_KEY_PREFIX + postId;
-        var counts = likesRedisTemplate.opsForValue();
-        if (counts.get(redisKey) == null) {
-            // 관계 변경 전의 수를 복구해야 이번 토글이 한 번만 반영된다.
-            int countBeforeToggle = likeRepository.countByUserPostLikeIdPostId(postId);
-            counts.setIfAbsent(redisKey, countBeforeToggle);
-        }
+        counts.prepareForToggle(postId);
 
         UserPostLikeId likeId = new UserPostLikeId(userId, postId);
         if (likeRepository.existsById(likeId)){
             likeRepository.deleteById(likeId);
-            counts.decrement(redisKey);
+            counts.decrement(postId);
         } else {
             likeRepository.save(new Like(user, post));
-            counts.increment(redisKey);
+            counts.increment(postId);
         }
     }
 
@@ -76,14 +66,6 @@ public class LikeService {
     @Transactional
     public Integer getLikeCount(String postId){
 
-        String redisKey = LIKE_COUNT_KEY_PREFIX + postId;
-        Object value = likesRedisTemplate.opsForValue().get(redisKey);
-        if (value == null){
-            //DB에서 조회 후 Redis에 캐싱
-            int count = likeRepository.countByUserPostLikeIdPostId(postId);
-            likesRedisTemplate.opsForValue().set(redisKey,count);
-            return count;
-        }
-        return Integer.parseInt(value.toString());
+        return counts.getLikeCount(postId);
     }
 }
