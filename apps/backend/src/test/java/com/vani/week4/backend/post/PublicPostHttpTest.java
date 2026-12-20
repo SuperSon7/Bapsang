@@ -214,6 +214,16 @@ class PublicPostHttpTest {
                 .andExpect(jsonPath("$.items[0].replies[0].author.authorProfileImageUrl").value(IMAGE));
     }
 
+    @Test
+    void missingPostCommentsAreNotFoundForGuestAndMember() throws Exception {
+        String path = POSTS + "/missing/comments";
+        for (var request : List.of(get(path), get(path).header("Authorization", "Bearer " + token))) {
+            mvc.perform(request).andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.errorCode").value("E404-1"));
+        }
+        verifyNoInteractions(signer);
+    }
+
     private int views() {
         em.flush();
         em.clear();

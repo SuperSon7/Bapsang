@@ -43,6 +43,7 @@ public class CommentService {
     /**
      * 댓글 조회 메서드,커서 기반 페이징
      * */
+    @Transactional(readOnly = true)
     public SliceResponse<CommentResponse> getComments(
             String postId,
             String cursorId,
@@ -51,12 +52,13 @@ public class CommentService {
         return getComments(postId, cursorId, cursorCreatedAt, size, ImageAudience.GUEST);
     }
 
+    @Transactional(readOnly = true)
     public SliceResponse<CommentResponse> getComments(
             String postId, String cursorId, LocalDateTime cursorCreatedAt, int size, ImageAudience audience) {
 
-        postRepository.findById(postId)
-                .filter(found -> found.getPostStatus() == PostStatus.ACTIVE)
-                .orElseThrow(() -> new PostNotFoundException(ErrorCode.RESOURCE_NOT_FOUND));
+        if (!postRepository.existsByIdAndPostStatus(postId, PostStatus.ACTIVE)) {
+            throw new PostNotFoundException(ErrorCode.RESOURCE_NOT_FOUND);
+        }
 
         // 정렬된 최상위 댓글을 먼저 조회하고, 현재 페이지 루트 댓글의 대댓글만 별도로 일괄 조회한다.
         Pageable pageable = PageRequest.of(0, size);

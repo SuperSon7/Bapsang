@@ -40,10 +40,10 @@ public class CommentTreeAssembler {
     }
 
     CommentResponse toCommentResponse(Comment comment) {
-        return toCommentResponse(comment, ImageAudience.MEMBER);
+        return toCommentResponse(comment, ImageAudience.MEMBER, 0);
     }
 
-    private CommentResponse toCommentResponse(Comment comment, ImageAudience audience) {
+    private CommentResponse toCommentResponse(Comment comment, ImageAudience audience, int replyCount) {
         return new CommentResponse(
                 comment.getId(),
                 comment.getParentId(),
@@ -55,17 +55,25 @@ public class CommentTreeAssembler {
                 comment.getCommentStatus(),
                 new ArrayList<>(),
                 false,
-                0
+                replyCount
         );
     }
 
     // 조회된 대댓글 목록을 id로 색인한 뒤 parentId를 따라 자식 목록에 연결한다.
     private List<CommentResponse> buildReplyTree(List<Comment> replies, ImageAudience audience) {
+        Map<String, Integer> childCounts = new HashMap<>();
+        for (Comment reply : replies) {
+            if (reply.getDepth() > 1) {
+                childCounts.merge(reply.getParentId(), 1, Integer::sum);
+            }
+        }
+
         Map<String, CommentResponse> commentMap = new HashMap<>();
         List<CommentResponse> firstLevelReplies = new ArrayList<>();
 
         for (Comment reply : replies) {
-            CommentResponse response = toCommentResponse(reply, audience);
+            CommentResponse response = toCommentResponse(
+                    reply, audience, childCounts.getOrDefault(reply.getId(), 0));
             commentMap.put(reply.getId(), response);
         }
 

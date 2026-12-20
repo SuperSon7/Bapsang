@@ -1,6 +1,7 @@
 package com.vani.week4.backend.post.repository;
 
 import com.vani.week4.backend.post.entity.Post;
+import com.vani.week4.backend.post.entity.PostStatus;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
@@ -31,6 +32,8 @@ public interface PostRepository extends JpaRepository<Post, String> {
             @Param("cursorCreatedAt") LocalDateTime cursorCreatedAt,
             Pageable pageable
     );
+
+    boolean existsByIdAndPostStatus(String id, PostStatus postStatus);
 
     // 게시글의 정보를 위한 쿼리(author, content포함)
     @EntityGraph(attributePaths = {"postContent", "user"})

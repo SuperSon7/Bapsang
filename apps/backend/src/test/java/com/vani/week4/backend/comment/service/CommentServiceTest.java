@@ -15,6 +15,7 @@ import com.vani.week4.backend.global.exception.PostNotFoundException;
 import com.vani.week4.backend.global.exception.UserAccessDeniedException;
 import com.vani.week4.backend.infra.S3.S3Service;
 import com.vani.week4.backend.post.entity.Post;
+import com.vani.week4.backend.post.entity.PostStatus;
 import com.vani.week4.backend.post.repository.PostRepository;
 import com.vani.week4.backend.support.fixture.CommentFixture;
 import com.vani.week4.backend.support.fixture.PostFixture;
@@ -305,7 +306,7 @@ class CommentServiceTest {
         Comment reply = comment("comment-2", comment.getId(), 1, comment.getCommentGroup(), "대댓글");
         Comment nestedReply = comment("comment-3", reply.getId(), 2, comment.getCommentGroup(), "대대댓글");
 
-        when(postRepository.findById(post.getId())).thenReturn(Optional.of(post));
+        when(postRepository.existsByIdAndPostStatus(post.getId(), PostStatus.ACTIVE)).thenReturn(true);
         when(commentRepository.findTopLevelComments(post.getId(), null, null, PageRequest.of(0, 10)))
                 .thenReturn(new SliceImpl<>(List.of(comment), PageRequest.of(0, 10), false));
         when(commentRepository.findRepliesByCommentGroupIn(List.of(comment.getCommentGroup())))
@@ -331,7 +332,7 @@ class CommentServiceTest {
     @DisplayName("루트 댓글이 없으면 대댓글 조회를 하지 않는다.")
     void getComments_withoutRootComments_doesNotFetchReplies() {
         // given
-        when(postRepository.findById(post.getId())).thenReturn(Optional.of(post));
+        when(postRepository.existsByIdAndPostStatus(post.getId(), PostStatus.ACTIVE)).thenReturn(true);
         when(commentRepository.findTopLevelComments(post.getId(), null, null, PageRequest.of(0, 10)))
                 .thenReturn(new SliceImpl<>(List.of(), PageRequest.of(0, 10), false));
 
@@ -352,7 +353,7 @@ class CommentServiceTest {
         Comment secondRootReply = comment("comment-5", nextRootComment.getId(), 1, nextRootComment.getCommentGroup(), "두 번째 루트의 대댓글");
         List<String> commentGroups = List.of(comment.getCommentGroup(), nextRootComment.getCommentGroup());
 
-        when(postRepository.findById(post.getId())).thenReturn(Optional.of(post));
+        when(postRepository.existsByIdAndPostStatus(post.getId(), PostStatus.ACTIVE)).thenReturn(true);
         when(commentRepository.findTopLevelComments(post.getId(), null, null, PageRequest.of(0, 10)))
                 .thenReturn(new SliceImpl<>(List.of(comment, nextRootComment), PageRequest.of(0, 10), false));
         when(commentRepository.findRepliesByCommentGroupIn(commentGroups))
@@ -377,7 +378,7 @@ class CommentServiceTest {
         //given
         Comment nextCursorComment = comment("comment-2", null, 0, "comment-2", "두 번째 댓글");
 
-        when(postRepository.findById(post.getId())).thenReturn(Optional.of(post));
+        when(postRepository.existsByIdAndPostStatus(post.getId(), PostStatus.ACTIVE)).thenReturn(true);
         when(commentRepository.findTopLevelComments(post.getId(), null, null, PageRequest.of(0, 2)))
                 .thenReturn(new SliceImpl<>(List.of(comment, nextCursorComment), PageRequest.of(0, 2), true));
         when(commentRepository.findRepliesByCommentGroupIn(List.of(comment.getCommentGroup(), nextCursorComment.getCommentGroup())))
@@ -432,7 +433,7 @@ class CommentServiceTest {
     void getComments_withDeletedComment_masksContentAndAuthor() {
         //given
         comment.softDelete();
-        when(postRepository.findById(post.getId())).thenReturn(Optional.of(post));
+        when(postRepository.existsByIdAndPostStatus(post.getId(), PostStatus.ACTIVE)).thenReturn(true);
         when(commentRepository.findTopLevelComments(post.getId(), null, null, PageRequest.of(0, 10)))
                 .thenReturn(new SliceImpl<>(List.of(comment), PageRequest.of(0, 10), false));
         when(commentRepository.findRepliesByCommentGroupIn(List.of(comment.getCommentGroup()))).thenReturn(List.of());
