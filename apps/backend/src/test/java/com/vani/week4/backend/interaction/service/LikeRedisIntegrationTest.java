@@ -392,6 +392,26 @@ class LikeRedisIntegrationTest {
         }
     }
 
+    @Test
+    void toggleUsesTheCommittedRelationEvenIfOuterTransactionReadAnOlderSnapshot() {
+        var member = new UserPostLikeId(a.getId(), post.getId());
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            tx.executeWithoutResult(status -> {
+                assertThat(likes.existsById(member)).isFalse();
+                try {
+                    worker.submit(() -> service.toggleLike(a, post.getId())).get(8, TimeUnit.SECONDS);
+                } catch (Exception e) {
+                    throw new AssertionError(e);
+                }
+                service.toggleLike(a, post.getId());
+            });
+        }
+        assertThat(likes.existsById(member)).isFalse();
+        assertCounts(0);
+        scheduler.synLikeCount();
+        assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isZero();
+    }
+
     private void assertCounts(int expected) {
         assertThat(likes.countByUserPostLikeIdPostId(post.getId())).isEqualTo(expected);
         try (var connection = connections.getConnection()) {
