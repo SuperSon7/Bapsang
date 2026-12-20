@@ -18,15 +18,16 @@ import java.util.Optional;
  */
 public interface PostRepository extends JpaRepository<Post, String> {
 
-    // 커서 기반 페이지네이션, 첫 조회를 위한 조건
-    @EntityGraph(attributePaths = {"postContent", "user"})
-    @Query("SELECT p FROM Post p WHERE " +
+    @Query("SELECT p.id AS id, p.title AS title, p.createdAt AS createdAt, " +
+            "p.commentCount AS commentCount, p.viewCount AS viewCount, " +
+            "u.nickname AS nickname, u.profileImageKey AS profileImageKey " +
+            "FROM Post p LEFT JOIN p.user u WHERE " +
             "p.postStatus = com.vani.week4.backend.post.entity.PostStatus.ACTIVE AND " +
             "(:cursorCreatedAt IS NULL OR " +
             "p.createdAt < :cursorCreatedAt OR " +
             "(p.createdAt = :cursorCreatedAt AND p.id < :cursorId)) " +
             "ORDER BY p.createdAt DESC, p.id DESC")
-    Slice<Post> findByCursor(
+    Slice<PostFeedRow> findByCursor(
             @Param("cursorId") String cursorId,
             @Param("cursorCreatedAt") LocalDateTime cursorCreatedAt,
             Pageable pageable
