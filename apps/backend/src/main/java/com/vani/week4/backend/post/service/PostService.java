@@ -13,8 +13,10 @@ import com.vani.week4.backend.post.dto.response.PostDetailResponse;
 import com.vani.week4.backend.post.dto.response.PostSummaryResponse;
 import com.vani.week4.backend.global.dto.SliceResponse;
 import com.vani.week4.backend.post.entity.Post;
+import com.vani.week4.backend.post.entity.PostStatus;
 import com.vani.week4.backend.post.entity.PostContent;
 import com.vani.week4.backend.post.repository.PostRepository;
+import com.vani.week4.backend.global.ImageAudience;
 import com.vani.week4.backend.user.entity.User;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -52,20 +54,25 @@ public class PostService {
             LocalDateTime cursorCreatedAt,
             int size
     ) {
+        return getPosts(cursorId, cursorCreatedAt, size, ImageAudience.GUEST);
+    }
+
+    public SliceResponse<PostSummaryResponse> getPosts(
+            String cursorId, LocalDateTime cursorCreatedAt, int size, ImageAudience audience) {
         // 정렬된 post들 가져오기
         Pageable pageable = PageRequest.of(0, size);
         Slice<Post> posts = postRepository.findByCursor(cursorId, cursorCreatedAt, pageable);
 
-        return convertToSliceResponse(posts);
+        return convertToSliceResponse(posts, audience);
     }
 
     /**
      * 응답 형태로 변환하는 메서드
      * */
-    private SliceResponse<PostSummaryResponse> convertToSliceResponse(Slice<Post> posts) {
+    private SliceResponse<PostSummaryResponse> convertToSliceResponse(Slice<Post> posts, ImageAudience audience) {
         // Entity -> DTO 변환
         List<PostSummaryResponse> items = posts.getContent().stream()
-                .map(this::toPostSummaryResponse)
+                .map(post -> toPostSummaryResponse(post, audience))
                 .toList();
 
         SliceResponse.Cursor nextCursor = createNewNextCursor(posts);
@@ -90,10 +97,10 @@ public class PostService {
     /**
      * 응답 DTO로 변환하는 메서드
      * */
-    private PostSummaryResponse toPostSummaryResponse(Post post) {
+    private PostSummaryResponse toPostSummaryResponse(Post post, ImageAudience audience) {
         String postId = post.getId();
 
-        String profileImageKey = post.getUser().getProfileImageKey();
+        String profileImageKey = audience.profileKey(post.getUser().getProfileImageKey());
         String authorImageUrl = null;
 
         if (profileImageKey != null && !profileImageKey.isBlank()) {
@@ -123,9 +130,11 @@ public class PostService {
     @Transactional
     public PostDetailResponse getPostDetail(String postId, User currentUser) {
         Post post = postRepository.findById(postId)
+                .filter(found -> found.getPostStatus() == PostStatus.ACTIVE)
                 .orElseThrow(() -> new PostNotFoundException(ErrorCode.RESOURCE_NOT_FOUND));
         //TODO Count 로직 개선 필요
-        String imageKey = post.getPostContent().getPostImageKey();
+        ImageAudience audience = currentUser == null ? ImageAudience.GUEST : ImageAudience.MEMBER;
+        String imageKey = audience.postKey(post.getPostContent().getPostImageKey());
         String imageUrl = null;
 
         if (imageKey != null && !imageKey.isEmpty()) {
@@ -133,8 +142,9 @@ public class PostService {
         }
 
         post.incrementViewCount();
-        Boolean isLiked = likeRepository.existsByUserIdAndPostId(currentUser.getId(), postId);
-        return toPostDetailResponse(post, imageUrl, isLiked);
+        boolean isLiked = currentUser != null
+                && likeRepository.existsByUserIdAndPostId(currentUser.getId(), postId);
+        return toPostDetailResponse(post, imageUrl, isLiked, audience);
     }
 
     /**
@@ -210,10 +220,15 @@ public class PostService {
     }
 
     private PostDetailResponse toPostDetailResponse(Post post, String postImageUrl, Boolean isLiked) {
+        return toPostDetailResponse(post, postImageUrl, isLiked, ImageAudience.MEMBER);
+    }
+
+    private PostDetailResponse toPostDetailResponse(
+            Post post, String postImageUrl, Boolean isLiked, ImageAudience audience) {
         PostContent content = post.getPostContent();
         User user = post.getUser();
 
-        String profileImageKey = user.getProfileImageKey();
+        String profileImageKey = audience.profileKey(user.getProfileImageKey());
         String authorProfileUrl = null;
 
         if (profileImageKey != null && !profileImageKey.isBlank()) {
