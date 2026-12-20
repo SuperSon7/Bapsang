@@ -18,6 +18,9 @@ import java.util.Optional;
  */
 public interface PostRepository extends JpaRepository<Post, String> {
 
+    @Query(value = "SELECT id FROM posts WHERE id = :postId FOR UPDATE", nativeQuery = true)
+    Optional<String> lockForLikeUpdate(@Param("postId") String postId);
+
     // 커서 기반 페이지네이션, 첫 조회를 위한 조건
     @EntityGraph(attributePaths = {"postContent", "user"})
     @Query("SELECT p FROM Post p WHERE " +

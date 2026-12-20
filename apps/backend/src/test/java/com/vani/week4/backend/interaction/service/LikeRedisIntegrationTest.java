@@ -27,6 +27,13 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Set;
+import java.util.concurrent.*;
+import javax.sql.DataSource;
+import org.aopalliance.intercept.MethodInterceptor;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.aop.framework.Advised;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -40,6 +47,7 @@ class LikeRedisIntegrationTest {
     @Autowired LikeService service;
     @Autowired LikeSyncScheduler scheduler;
     @Autowired EntityManagerFactory entityManagers;
+    @Autowired DataSource dataSource;
     @Autowired @Qualifier("likesRedisTemplate") RedisTemplate<String, Object> cache;
     @Autowired @Qualifier("redisLikesConnectionFactory") LettuceConnectionFactory connections;
 
@@ -162,6 +170,144 @@ class LikeRedisIntegrationTest {
         } finally {
             cache.delete(secondKey);
         }
+    }
+
+    @ParameterizedTest(name = "initial={0}, same member={1}")
+    @CsvSource({"false,true", "true,true", "false,false", "true,false"})
+    void overlappingTogglesObserveTheLastCommittedMembership(boolean initiallyLiked, boolean sameMember) throws Exception {
+        if (initiallyLiked) likes.saveAndFlush(new Like(a, post));
+        User second = sameMember ? a : b;
+        var firstPaused = new CountDownLatch(1);
+        var releaseFirst = new CountDownLatch(1);
+        var isFirst = new ThreadLocal<Boolean>();
+        // Pause the legacy late save/delete, or the serialized writer immediately before its decision.
+        MethodInterceptor gate = invocation -> {
+            String method = invocation.getMethod().getName();
+            if (Boolean.TRUE.equals(isFirst.get()) && Set.of("addMembership", "removeMembership").contains(method)) {
+                firstPaused.countDown();
+                if (!releaseFirst.await(12, TimeUnit.SECONDS)) throw new AssertionError("first writer timed out");
+            }
+            return invocation.proceed();
+        };
+        Advised proxy = (Advised) likes;
+        proxy.addAdvice(0, gate);
+        var workers = Executors.newFixedThreadPool(2);
+        try {
+            var first = workers.submit(() -> {
+                isFirst.set(true);
+                try { service.toggleLike(a, post.getId()); }
+                finally { isFirst.remove(); }
+            });
+            assertThat(firstPaused.await(10, TimeUnit.SECONDS)).isTrue();
+            var secondRequest = workers.submit(() -> {
+                long start = System.nanoTime();
+                service.toggleLike(second, post.getId());
+                return (System.nanoTime() - start) / 1000;
+            });
+            // Release A when B has either committed on the old path or reached an actual database lock.
+            awaitCompletionOrLock(secondRequest);
+            long release = System.nanoTime();
+            releaseFirst.countDown();
+            first.get(12, TimeUnit.SECONDS);
+            long secondMicros = secondRequest.get(12, TimeUnit.SECONDS);
+            System.out.printf("LIKE_WAIT initial=%b same=%b second-us=%d release-to-completion-us=%d%n",
+                    initiallyLiked, sameMember, secondMicros, (System.nanoTime() - release) / 1000);
+        } finally {
+            releaseFirst.countDown();
+            workers.shutdownNow();
+            try { assertThat(workers.awaitTermination(12, TimeUnit.SECONDS)).isTrue(); }
+            finally { proxy.removeAdvice(gate); }
+        }
+        int expected = sameMember ? (initiallyLiked ? 1 : 0) : (initiallyLiked ? 1 : 2);
+        assertThat(likes.existsById(new UserPostLikeId(a.getId(), post.getId())))
+                .isEqualTo(sameMember ? initiallyLiked : !initiallyLiked);
+        if (!sameMember) assertThat(likes.existsById(new UserPostLikeId(b.getId(), post.getId()))).isTrue();
+        assertCounts(expected);
+        scheduler.synLikeCount();
+        assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
+    void firstLikesOnDifferentPostsBothCommit(boolean sameMember) throws Exception {
+        var other = posts.saveAndFlush(PostFixture.post(UlidCreator.getUlid().toString(), b));
+        var beforeInsert = new CyclicBarrier(2);
+        MethodInterceptor gate = call -> {
+            if (call.getMethod().getName().equals("addMembership")) beforeInsert.await(8, TimeUnit.SECONDS);
+            return call.proceed();
+        };
+        Advised proxy = (Advised) likes;
+        proxy.addAdvice(0, gate);
+        var workers = Executors.newFixedThreadPool(2);
+        try {
+            long start = System.nanoTime();
+            var first = workers.submit(() -> service.toggleLike(a, post.getId()));
+            var next = workers.submit(() -> service.toggleLike(sameMember ? a : b, other.getId()));
+            int committed = 0;
+            Throwable failure = null;
+            for (var request : java.util.List.of(first, next)) {
+                try { request.get(12, TimeUnit.SECONDS); committed++; }
+                catch (ExecutionException e) { failure = e.getCause(); }
+            }
+            System.out.printf("REVIEW_FIRST sameMember=%s committed=%d/2 elapsed_us=%d%n",
+                    sameMember, committed, (System.nanoTime() - start) / 1000);
+            if (failure != null) throw new AssertionError("both transactions must commit", failure);
+            assertCounts(1);
+            assertThat(likes.countByUserPostLikeIdPostId(other.getId())).isOne();
+            assertThat(cache.opsForValue().get("post:like:" + other.getId())).isEqualTo("1");
+        } finally {
+            workers.shutdownNow();
+            try { assertThat(workers.awaitTermination(12, TimeUnit.SECONDS)).isTrue(); }
+            finally { proxy.removeAdvice(gate); cache.delete("post:like:" + other.getId()); }
+        }
+    }
+
+    private void awaitCompletionOrLock(Future<?> request) throws Exception {
+        try (var connection = dataSource.getConnection(); var query = connection.createStatement()) {
+            String sql = connection.getMetaData().getDatabaseProductName().equals("MySQL")
+                    ? "select count(*) from performance_schema.data_lock_waits"
+                    : "select count(*) from information_schema.sessions where blocker_id is not null";
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (!request.isDone() && System.nanoTime() < deadline) {
+                try (var result = query.executeQuery(sql)) {
+                    result.next();
+                    if (result.getInt(1) > 0) return;
+                }
+                Thread.sleep(5);
+            }
+            assertThat(request.isDone()).as("second writer completed or reached a database lock").isTrue();
+        }
+    }
+
+    @Autowired org.springframework.transaction.support.TransactionTemplate tx;
+
+    @Test
+    void toggleUsesTheCommittedRelationEvenIfOuterTransactionReadAnOlderSnapshot() {
+        var member = new UserPostLikeId(a.getId(), post.getId());
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            tx.executeWithoutResult(status -> {
+                assertThat(likes.existsById(member)).isFalse();
+                try {
+                    worker.submit(() -> service.toggleLike(a, post.getId())).get(8, TimeUnit.SECONDS);
+                } catch (Exception e) {
+                    throw new AssertionError(e);
+                }
+                service.toggleLike(a, post.getId());
+            });
+        }
+        assertThat(likes.existsById(member)).isFalse();
+        assertCounts(0);
+        scheduler.synLikeCount();
+        assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isZero();
+    }
+
+    @Test
+    void repeatedToggleInsideOneTransactionReadsItsOwnInsert() {
+        tx.executeWithoutResult(status -> {
+            service.toggleLike(a, post.getId());
+            service.toggleLike(a, post.getId());
+        });
+        assertCounts(0);
     }
 
     private void assertCounts(int expected) {
