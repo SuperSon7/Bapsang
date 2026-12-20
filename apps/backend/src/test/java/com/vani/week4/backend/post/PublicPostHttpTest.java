@@ -10,6 +10,7 @@ import com.vani.week4.backend.support.fixture.CommentFixture;
 import com.vani.week4.backend.support.fixture.PostFixture;
 import com.vani.week4.backend.support.fixture.UserFixture;
 import com.vani.week4.backend.user.entity.User;
+import com.vani.week4.backend.comment.entity.Comment;
 import com.vani.week4.backend.comment.service.CommentService;
 import com.vani.week4.backend.infra.S3.S3Service;
 import com.vani.week4.backend.interaction.repository.LikeRepository;
@@ -81,7 +82,10 @@ class PublicPostHttpTest {
         post.setPostContent(PostContent.builder().post(post).content("visible")
                 .postImageKey("users/internal-author/post/image.png").build());
         em.persist(post);
-        em.persist(CommentFixture.rootComment(post, author));
+        var root = CommentFixture.rootComment(post, author);
+        em.persist(root);
+        em.persist(Comment.builder().id("reply").post(post).user(author).content("reply")
+                .parentId(root.getId()).commentGroup(root.getCommentGroup()).depth(1).build());
         em.persist(new Like(reader, post));
         em.flush();
         token = tokens.generateAccessToken(reader.getId(), reader.getUserRole());
@@ -111,6 +115,7 @@ class PublicPostHttpTest {
                     .andExpect(request().attribute("authenticatedUserId", reader.getId()))
                     .andExpect(request().attribute("role", reader.getUserRole()))
                     .andExpect(jsonPath("$.stats.isLiked").value(true))
+                    .andExpect(jsonPath("$.author.authorProfileUrl").value(IMAGE))
                     .andExpect(jsonPath("$.contentDetail.postImageUrl").value(IMAGE));
         }
         assertThat(views()).isEqualTo(2);
@@ -186,6 +191,7 @@ class PublicPostHttpTest {
         assertThat(postService.getPosts(null, null, 10).items().getFirst().author().authorProfileUrl()).isNull();
         var root = commentService.getComments(post.getId(), null, null, 10).items().getFirst();
         assertThat(root.author().authorProfileImageUrl()).isNull();
+        assertThat(root.replies().getFirst().author().authorProfileImageUrl()).isNull();
         verifyNoInteractions(signer);
     }
 
@@ -204,7 +210,8 @@ class PublicPostHttpTest {
         mvc.perform(get(POSTS).header("Authorization", "Bearer " + token))
                 .andExpect(jsonPath("$.items[0].author.authorProfileUrl").value(IMAGE));
         mvc.perform(get(COMMENTS).header("Authorization", "Bearer " + token))
-                .andExpect(jsonPath("$.items[0].author.authorProfileImageUrl").value(IMAGE));
+                .andExpect(jsonPath("$.items[0].author.authorProfileImageUrl").value(IMAGE))
+                .andExpect(jsonPath("$.items[0].replies[0].author.authorProfileImageUrl").value(IMAGE));
     }
 
     private int views() {
