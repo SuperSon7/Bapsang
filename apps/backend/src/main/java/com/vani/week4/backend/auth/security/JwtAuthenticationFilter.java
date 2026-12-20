@@ -1,7 +1,6 @@
 package com.vani.week4.backend.auth.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.vani.week4.backend.global.GuestRead;
 import com.vani.week4.backend.user.entity.UserRole;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
@@ -79,7 +78,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if ("GET".equals(request.getMethod())
                 && PUBLIC_POST_PATH.matcher(request.getRequestURI().substring(request.getContextPath().length())).matches()) {
             if (token.isEmpty() && request.getHeader("Authorization") == null) {
-                GuestRead.mark(request);
                 filterChain.doFilter(request, response);
                 return;
             }
