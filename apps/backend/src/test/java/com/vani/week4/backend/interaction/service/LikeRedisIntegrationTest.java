@@ -227,6 +227,41 @@ class LikeRedisIntegrationTest {
         assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isEqualTo(expected);
     }
 
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
+    void firstLikesOnDifferentPostsBothCommit(boolean sameMember) throws Exception {
+        var other = posts.saveAndFlush(PostFixture.post(UlidCreator.getUlid().toString(), b));
+        var beforeInsert = new CyclicBarrier(2);
+        MethodInterceptor gate = call -> {
+            if (call.getMethod().getName().equals("addMembership")) beforeInsert.await(8, TimeUnit.SECONDS);
+            return call.proceed();
+        };
+        Advised proxy = (Advised) likes;
+        proxy.addAdvice(0, gate);
+        var workers = Executors.newFixedThreadPool(2);
+        try {
+            long start = System.nanoTime();
+            var first = workers.submit(() -> service.toggleLike(a, post.getId()));
+            var next = workers.submit(() -> service.toggleLike(sameMember ? a : b, other.getId()));
+            int committed = 0;
+            Throwable failure = null;
+            for (var request : java.util.List.of(first, next)) {
+                try { request.get(12, TimeUnit.SECONDS); committed++; }
+                catch (ExecutionException e) { failure = e.getCause(); }
+            }
+            System.out.printf("REVIEW_FIRST sameMember=%s committed=%d/2 elapsed_us=%d%n",
+                    sameMember, committed, (System.nanoTime() - start) / 1000);
+            if (failure != null) throw new AssertionError("both transactions must commit", failure);
+            assertCounts(1);
+            assertThat(likes.countByUserPostLikeIdPostId(other.getId())).isOne();
+            assertThat(cache.opsForValue().get("post:like:" + other.getId())).isEqualTo("1");
+        } finally {
+            workers.shutdownNow();
+            try { assertThat(workers.awaitTermination(12, TimeUnit.SECONDS)).isTrue(); }
+            finally { proxy.removeAdvice(gate); cache.delete("post:like:" + other.getId()); }
+        }
+    }
+
     private void awaitCompletionOrLock(Future<?> request) throws Exception {
         try (var connection = dataSource.getConnection(); var query = connection.createStatement()) {
             String sql = connection.getMetaData().getDatabaseProductName().equals("MySQL")
