@@ -160,7 +160,7 @@ class LikeRedisIntegrationTest {
     }
 
     @Test
-    void twoCachedPostsAreSynchronizedInOneCommittedDatabaseTransaction() {
+    void twoCachedPostsCommitInIndependentDatabaseTransactions() {
         Post second = posts.saveAndFlush(PostFixture.post(UlidCreator.getUlid().toString(), b));
         String secondKey = "post:like:" + second.getId();
         var statistics = entityManagers.unwrap(SessionFactory.class).getStatistics();
@@ -171,7 +171,7 @@ class LikeRedisIntegrationTest {
 
             scheduler.synLikeCount();
 
-            assertThat(statistics.getSuccessfulTransactionCount() - commitsBeforeSync).isEqualTo(1);
+            assertThat(statistics.getSuccessfulTransactionCount() - commitsBeforeSync).isEqualTo(2);
             assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isEqualTo(3);
             assertThat(posts.findById(second.getId()).orElseThrow().getLikeCount()).isEqualTo(4);
         } finally {
