@@ -1,6 +1,7 @@
 package com.vani.week4.backend.post;
 
 import com.vani.week4.backend.global.CurrentUser;
+import com.vani.week4.backend.global.dto.CursorRequest;
 import com.vani.week4.backend.post.dto.request.PostCreateRequest;
 import com.vani.week4.backend.post.dto.request.PostUpdateRequest;
 import com.vani.week4.backend.post.dto.response.PostDetailResponse;
@@ -10,15 +11,10 @@ import com.vani.week4.backend.global.dto.SliceResponse;
 import com.vani.week4.backend.post.service.PostService;
 import com.vani.week4.backend.user.entity.User;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
-import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
-import java.time.LocalDateTime;
 
 /**
  * @author vani
@@ -36,16 +32,14 @@ public class PostController {
     private final PostService postService;
 
     //게시글 목록 조회
-    // TODO 매개변수 DTO처리, id, createdAt 하나만 오지 않게 검증
     @GetMapping
     public ResponseEntity<SliceResponse<PostSummaryResponse>> getPosts(
             @RequestParam(required = false) String cursorId,
-            @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
-            LocalDateTime cursorCreatedAt,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size
+            @RequestParam(required = false) String cursorCreatedAt,
+            @RequestParam(defaultValue = "20") int size
             ) {
-        SliceResponse<PostSummaryResponse> response = postService.getPosts(cursorId,cursorCreatedAt, size);
+        CursorRequest cursor = CursorRequest.parse(cursorId, cursorCreatedAt, size);
+        SliceResponse<PostSummaryResponse> response = postService.getPosts(cursor.id(), cursor.createdAt(), cursor.size());
         return ResponseEntity.ok(response);
     }
 

@@ -6,18 +6,14 @@ import com.vani.week4.backend.comment.dto.CommentUpdateRequest;
 import com.vani.week4.backend.comment.dto.CommentUpdateResponse;
 import com.vani.week4.backend.comment.service.CommentService;
 import com.vani.week4.backend.global.CurrentUser;
+import com.vani.week4.backend.global.dto.CursorRequest;
 import com.vani.week4.backend.global.dto.SliceResponse;
 import com.vani.week4.backend.user.entity.User;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
-import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
-import java.time.LocalDateTime;
 
 /**
  * 댓글 생성, 조회를 담당하는 컨트롤러
@@ -38,12 +34,11 @@ public class CommentController {
     public ResponseEntity<SliceResponse<CommentResponse>> getComments(
             @PathVariable String postId,
             @RequestParam(required = false) String cursorId,
-            @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
-            LocalDateTime cursorCreatedAt,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size
+            @RequestParam(required = false) String cursorCreatedAt,
+            @RequestParam(defaultValue = "20") int size
     ){
-        SliceResponse<CommentResponse> response = commentService.getComments(postId, cursorId, cursorCreatedAt, size);
+        CursorRequest cursor = CursorRequest.parse(cursorId, cursorCreatedAt, size);
+        SliceResponse<CommentResponse> response = commentService.getComments(postId, cursor.id(), cursor.createdAt(), cursor.size());
         return ResponseEntity.ok(response);
     }
 
