@@ -10,6 +10,12 @@ import com.vani.week4.backend.support.fixture.CommentFixture;
 import com.vani.week4.backend.support.fixture.PostFixture;
 import com.vani.week4.backend.support.fixture.UserFixture;
 import com.vani.week4.backend.user.entity.User;
+import com.vani.week4.backend.comment.service.CommentService;
+import com.vani.week4.backend.infra.S3.S3Service;
+import com.vani.week4.backend.interaction.repository.LikeRepository;
+import com.vani.week4.backend.post.repository.PostRepository;
+import com.vani.week4.backend.post.service.PostService;
+import java.util.concurrent.CompletableFuture;
 import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
@@ -161,6 +167,44 @@ class PublicPostHttpTest {
 
     private void rejected(MockHttpServletRequestBuilder request, String code) throws Exception {
         mvc.perform(request).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value(code));
+    }
+
+    @Autowired PostService postService;
+    @Autowired CommentService commentService;
+
+    @ParameterizedTest
+    @ValueSource(strings = {"users/internal-author/profile/x.png", "unknown.png",
+            "temp/00e66007-c436-4224-8961-067dbb4308cb.jpg",
+            "public/posts/00e66007-c436-4224-8961-067dbb4308cb.jpg",
+            "public/profiles/00e66007-c436-4224-8961-067dbb4308cb.png"})
+    void directGuestReadsDoNotTrustStoredKeys(String key) {
+        post.getUser().updateProfileImageKey(key);
+        post.getPostContent().updatePostImageKey(key);
+        var detail = postService.getPostDetail(post.getId(), null);
+        assertThat(detail.contentDetail().postImageUrl()).isNull();
+        assertThat(detail.author().authorProfileUrl()).isNull();
+        assertThat(postService.getPosts(null, null, 10).items().getFirst().author().authorProfileUrl()).isNull();
+        var root = commentService.getComments(post.getId(), null, null, 10).items().getFirst();
+        assertThat(root.author().authorProfileImageUrl()).isNull();
+        verifyNoInteractions(signer);
+    }
+
+    @Test
+    void guestDetailOnAnotherThreadSkipsSigning() {
+        var repo = mock(PostRepository.class);
+        when(repo.findById(post.getId())).thenReturn(java.util.Optional.of(post));
+        var storage = mock(S3Service.class);
+        var service = new PostService(repo, mock(LikeRepository.class), counts, storage);
+        CompletableFuture.runAsync(() -> service.getPostDetail(post.getId(), null)).join();
+        verifyNoInteractions(storage);
+    }
+
+    @Test
+    void memberStillSeesAuthorAndCommentPhotos() throws Exception {
+        mvc.perform(get(POSTS).header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.items[0].author.authorProfileUrl").value(IMAGE));
+        mvc.perform(get(COMMENTS).header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.items[0].author.authorProfileImageUrl").value(IMAGE));
     }
 
     private int views() {
