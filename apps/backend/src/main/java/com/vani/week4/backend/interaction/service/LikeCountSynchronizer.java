@@ -6,6 +6,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
+
 import java.util.Set;
 
 @Slf4j
@@ -14,6 +17,11 @@ import java.util.Set;
 public class LikeCountSynchronizer {
     private final LikeCountCache counts;
     private final PostRepository posts;
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
+    public void refreshCommitted(String postId) {
+        if (posts.lockForLikeUpdate(postId).isPresent()) counts.replaceFromRelations(postId);
+    }
 
     @Transactional
     public void syncAll() {

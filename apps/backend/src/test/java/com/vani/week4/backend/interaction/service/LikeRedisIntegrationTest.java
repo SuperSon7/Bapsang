@@ -42,7 +42,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
-@Import({RedisConfig.class, LikeCountCache.class, LikeService.class, LikeCountSynchronizer.class, LikeSyncScheduler.class})
+@Import({RedisConfig.class, LikeCountCache.class, LikeService.class, LikeCountSynchronizer.class,
+        LikeCountDelivery.class, LikeSyncScheduler.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class LikeRedisIntegrationTest {
     @Autowired UserRepository users;
