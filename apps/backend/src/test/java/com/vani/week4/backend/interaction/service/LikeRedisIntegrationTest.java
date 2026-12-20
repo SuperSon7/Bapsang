@@ -183,7 +183,7 @@ class LikeRedisIntegrationTest {
         // Pause the legacy late save/delete, or the serialized writer immediately before its decision.
         MethodInterceptor gate = invocation -> {
             String method = invocation.getMethod().getName();
-            if (Boolean.TRUE.equals(isFirst.get()) && Set.of("save", "deleteById", "removeMembership").contains(method)) {
+            if (Boolean.TRUE.equals(isFirst.get()) && Set.of("addMembership", "removeMembership").contains(method)) {
                 firstPaused.countDown();
                 if (!releaseFirst.await(12, TimeUnit.SECONDS)) throw new AssertionError("first writer timed out");
             }
@@ -277,6 +277,37 @@ class LikeRedisIntegrationTest {
             }
             assertThat(request.isDone()).as("second writer completed or reached a database lock").isTrue();
         }
+    }
+
+    @Autowired org.springframework.transaction.support.TransactionTemplate tx;
+
+    @Test
+    void toggleUsesTheCommittedRelationEvenIfOuterTransactionReadAnOlderSnapshot() {
+        var member = new UserPostLikeId(a.getId(), post.getId());
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            tx.executeWithoutResult(status -> {
+                assertThat(likes.existsById(member)).isFalse();
+                try {
+                    worker.submit(() -> service.toggleLike(a, post.getId())).get(8, TimeUnit.SECONDS);
+                } catch (Exception e) {
+                    throw new AssertionError(e);
+                }
+                service.toggleLike(a, post.getId());
+            });
+        }
+        assertThat(likes.existsById(member)).isFalse();
+        assertCounts(0);
+        scheduler.synLikeCount();
+        assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isZero();
+    }
+
+    @Test
+    void repeatedToggleInsideOneTransactionReadsItsOwnInsert() {
+        tx.executeWithoutResult(status -> {
+            service.toggleLike(a, post.getId());
+            service.toggleLike(a, post.getId());
+        });
+        assertCounts(0);
     }
 
     private void assertCounts(int expected) {

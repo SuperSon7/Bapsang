@@ -38,7 +38,8 @@ class LikeServiceCacheTest {
             cache.put(call.getArgument(0), count.longValue());
             return null;
         }).when(values).set(anyString(), any());
-        service = new LikeService(likes, posts, new LikeCountCache(likes, redis));
+        service = new LikeService(likes, posts, new LikeCountCache(likes, redis),
+                org.springframework.transaction.support.TransactionOperations.withoutTransaction());
     }
 
     @Test
@@ -73,6 +74,7 @@ class LikeServiceCacheTest {
         var aLike = new UserPostLikeId(a.getId(), POST_ID);
         var bLike = new UserPostLikeId(b.getId(), POST_ID);
         Set<UserPostLikeId> rows = new HashSet<>();
+        when(likes.existsById(any())).thenAnswer(call -> rows.contains(call.getArgument(0)));
         when(posts.lockForLikeUpdate(POST_ID)).thenReturn(Optional.of(POST_ID));
         when(likes.removeMembership(anyString(), anyString())).thenAnswer(call ->
                 rows.remove(new UserPostLikeId(call.getArgument(0), call.getArgument(1))) ? 1 : 0);
