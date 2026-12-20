@@ -135,7 +135,8 @@ public class PostService {
         }
 
         post.incrementViewCount();
-        Boolean isLiked = likeRepository.existsByUserIdAndPostId(currentUser.getId(), postId);
+        boolean isLiked = currentUser != null
+                && likeRepository.existsByUserIdAndPostId(currentUser.getId(), postId);
         return toPostDetailResponse(post, imageUrl, isLiked);
     }
 
