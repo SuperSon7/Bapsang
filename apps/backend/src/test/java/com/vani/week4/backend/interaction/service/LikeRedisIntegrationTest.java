@@ -80,6 +80,39 @@ class LikeRedisIntegrationTest {
     }
 
     @Test
+    void cancellingTheLastLikeWithNoCacheStoresZero() {
+        likes.saveAndFlush(new Like(a, post));
+
+        service.toggleLike(a, post.getId());
+
+        assertThat(likes.existsById(new UserPostLikeId(a.getId(), post.getId()))).isFalse();
+        assertCounts(0);
+    }
+
+    @Test
+    void cancellingWithNoCacheKeepsTheOtherMembersLike() {
+        likes.saveAndFlush(new Like(a, post));
+        likes.saveAndFlush(new Like(b, post));
+
+        service.toggleLike(a, post.getId());
+
+        assertThat(likes.existsById(new UserPostLikeId(a.getId(), post.getId()))).isFalse();
+        assertThat(likes.existsById(new UserPostLikeId(b.getId(), post.getId()))).isTrue();
+        assertCounts(1);
+    }
+
+    @Test
+    void addingWithNoCacheIncludesTheOtherMembersLike() {
+        likes.saveAndFlush(new Like(b, post));
+
+        service.toggleLike(a, post.getId());
+
+        assertThat(likes.existsById(new UserPostLikeId(a.getId(), post.getId()))).isTrue();
+        assertThat(likes.existsById(new UserPostLikeId(b.getId(), post.getId()))).isTrue();
+        assertCounts(2);
+    }
+
+    @Test
     void schedulerCommitsCachedCountAndLeavesUncachedPostUntouched() {
         Post uncached = PostFixture.post(UlidCreator.getUlid().toString(), b);
         uncached.updateLikeCount(5);
