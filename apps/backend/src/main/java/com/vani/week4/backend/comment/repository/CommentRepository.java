@@ -4,6 +4,7 @@ import com.vani.week4.backend.comment.entity.Comment;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -29,9 +30,12 @@ public interface CommentRepository extends JpaRepository<Comment,String> {
                 : findRootsAfter(postId, cursorCreatedAt, cursorId, pageable);
     }
 
+    // 목록의 fetch graph에서 post를 제외해 본문까지 추가 조회하지 않는다.
+    @EntityGraph(attributePaths = "user")
     @Query(ROOTS + ROOT_ORDER)
     Slice<Comment> findFirstRoots(@Param("postId") String postId, Pageable pageable);
 
+    @EntityGraph(attributePaths = "user")
     @Query(ROOTS + """
             AND (c.createdAt < :cursorCreatedAt OR
                  (c.createdAt = :cursorCreatedAt AND c.id < :cursorId))
@@ -44,6 +48,7 @@ public interface CommentRepository extends JpaRepository<Comment,String> {
     );
 
     // 현재 페이지의 루트 댓글들에 속한 대댓글을 한 번에 가져옴
+    @EntityGraph(attributePaths = "user")
     @Query( "SELECT c FROM Comment c " +
             "JOIN FETCH c.user " +
             "WHERE c.commentGroup IN :commentGroups " +
