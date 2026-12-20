@@ -23,7 +23,8 @@ class LikeSyncSchedulerTest {
     private final RedisTemplate<String, Object> redis = mock();
     private final PostRepository posts = mock(PostRepository.class);
     private final LikeCountCache counts = new LikeCountCache(mock(LikeRepository.class), redis);
-    private final LikeCountSynchronizer sync = new LikeCountSynchronizer(counts, posts);
+    private final LikeCountSynchronizer sync = new LikeCountSynchronizer(counts, posts,
+            mock(org.springframework.transaction.PlatformTransactionManager.class));
     private final LikeSyncScheduler scheduler = new LikeSyncScheduler(sync, new LikeCountDelivery(sync));
 
     @Test
