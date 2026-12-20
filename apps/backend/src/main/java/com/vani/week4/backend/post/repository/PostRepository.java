@@ -21,6 +21,7 @@ public interface PostRepository extends JpaRepository<Post, String> {
     // 커서 기반 페이지네이션, 첫 조회를 위한 조건
     @EntityGraph(attributePaths = {"postContent", "user"})
     @Query("SELECT p FROM Post p WHERE " +
+            "p.postStatus = com.vani.week4.backend.post.entity.PostStatus.ACTIVE AND " +
             "(:cursorCreatedAt IS NULL OR " +
             "p.createdAt < :cursorCreatedAt OR " +
             "(p.createdAt = :cursorCreatedAt AND p.id < :cursorId)) " +

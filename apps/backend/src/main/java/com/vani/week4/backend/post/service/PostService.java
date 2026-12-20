@@ -13,6 +13,7 @@ import com.vani.week4.backend.post.dto.response.PostDetailResponse;
 import com.vani.week4.backend.post.dto.response.PostSummaryResponse;
 import com.vani.week4.backend.global.dto.SliceResponse;
 import com.vani.week4.backend.post.entity.Post;
+import com.vani.week4.backend.post.entity.PostStatus;
 import com.vani.week4.backend.post.entity.PostContent;
 import com.vani.week4.backend.post.repository.PostRepository;
 import com.vani.week4.backend.user.entity.User;
@@ -123,6 +124,7 @@ public class PostService {
     @Transactional
     public PostDetailResponse getPostDetail(String postId, User currentUser) {
         Post post = postRepository.findById(postId)
+                .filter(found -> found.getPostStatus() == PostStatus.ACTIVE)
                 .orElseThrow(() -> new PostNotFoundException(ErrorCode.RESOURCE_NOT_FOUND));
         //TODO Count 로직 개선 필요
         String imageKey = post.getPostContent().getPostImageKey();

@@ -11,6 +11,7 @@ import com.vani.week4.backend.global.ErrorCode;
 import com.vani.week4.backend.global.dto.SliceResponse;
 import com.vani.week4.backend.global.exception.*;
 import com.vani.week4.backend.post.entity.Post;
+import com.vani.week4.backend.post.entity.PostStatus;
 import com.vani.week4.backend.post.repository.PostRepository;
 import com.vani.week4.backend.user.entity.User;
 import lombok.AccessLevel;
@@ -48,6 +49,7 @@ public class CommentService {
             int size ) {
 
         postRepository.findById(postId)
+                .filter(found -> found.getPostStatus() == PostStatus.ACTIVE)
                 .orElseThrow(() -> new PostNotFoundException(ErrorCode.RESOURCE_NOT_FOUND));
 
         // 정렬된 최상위 댓글을 먼저 조회하고, 현재 페이지 루트 댓글의 대댓글만 별도로 일괄 조회한다.
