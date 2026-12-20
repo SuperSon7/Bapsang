@@ -102,6 +102,16 @@ class LikeRedisIntegrationTest {
     }
 
     @Test
+    void firstLikeWithNoCacheIsCountedOnce() {
+        assertThat(likes.countByUserPostLikeIdPostId(post.getId())).isZero();
+
+        service.toggleLike(a, post.getId());
+
+        assertThat(likes.existsById(new UserPostLikeId(a.getId(), post.getId()))).isTrue();
+        assertCounts(1);
+    }
+
+    @Test
     void addingWithNoCacheIncludesTheOtherMembersLike() {
         likes.saveAndFlush(new Like(b, post));
 
