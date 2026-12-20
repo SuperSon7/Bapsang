@@ -8,6 +8,7 @@ import com.vani.week4.backend.post.dto.response.PostResponse;
 import com.vani.week4.backend.post.dto.response.PostSummaryResponse;
 import com.vani.week4.backend.global.dto.SliceResponse;
 import com.vani.week4.backend.post.service.PostService;
+import com.vani.week4.backend.global.ImageAudience;
 import com.vani.week4.backend.user.entity.User;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -39,13 +40,16 @@ public class PostController {
     // TODO 매개변수 DTO처리, id, createdAt 하나만 오지 않게 검증
     @GetMapping
     public ResponseEntity<SliceResponse<PostSummaryResponse>> getPosts(
+            @RequestAttribute(value = "authenticatedUserId", required = false) String viewerId,
             @RequestParam(required = false) String cursorId,
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
             LocalDateTime cursorCreatedAt,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size
             ) {
-        SliceResponse<PostSummaryResponse> response = postService.getPosts(cursorId,cursorCreatedAt, size);
+        SliceResponse<PostSummaryResponse> response = viewerId == null || viewerId.isBlank()
+                ? postService.getPosts(cursorId, cursorCreatedAt, size)
+                : postService.getPosts(cursorId, cursorCreatedAt, size, ImageAudience.MEMBER);
         return ResponseEntity.ok(response);
     }
 

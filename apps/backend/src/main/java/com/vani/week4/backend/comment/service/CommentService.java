@@ -13,6 +13,7 @@ import com.vani.week4.backend.global.exception.*;
 import com.vani.week4.backend.post.entity.Post;
 import com.vani.week4.backend.post.entity.PostStatus;
 import com.vani.week4.backend.post.repository.PostRepository;
+import com.vani.week4.backend.global.ImageAudience;
 import com.vani.week4.backend.user.entity.User;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -47,6 +48,11 @@ public class CommentService {
             String cursorId,
             LocalDateTime cursorCreatedAt,
             int size ) {
+        return getComments(postId, cursorId, cursorCreatedAt, size, ImageAudience.GUEST);
+    }
+
+    public SliceResponse<CommentResponse> getComments(
+            String postId, String cursorId, LocalDateTime cursorCreatedAt, int size, ImageAudience audience) {
 
         postRepository.findById(postId)
                 .filter(found -> found.getPostStatus() == PostStatus.ACTIVE)
@@ -62,7 +68,7 @@ public class CommentService {
         List<CommentResponse> responses = rootComments.stream()
                 .map(comment -> commentTreeAssembler.toCommentWithReplies(
                         comment,
-                        repliesByCommentGroup.getOrDefault(comment.getCommentGroup(), List.of())
+                        repliesByCommentGroup.getOrDefault(comment.getCommentGroup(), List.of()), audience
                 ))
                 .toList();
 
