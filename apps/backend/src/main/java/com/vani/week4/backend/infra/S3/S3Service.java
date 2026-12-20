@@ -1,6 +1,7 @@
 package com.vani.week4.backend.infra.S3;
 
 import com.vani.week4.backend.global.ErrorCode;
+import com.vani.week4.backend.global.GuestRead;
 import com.vani.week4.backend.global.exception.FileSizeExceedException;
 import com.vani.week4.backend.global.exception.InvalidContentTypeException;
 import com.vani.week4.backend.infra.S3.dto.PresignResponse;
@@ -91,6 +92,10 @@ public class S3Service implements StorageService {
      * @return presignedGetURL
      * */
     public String createPresignedGetUrl(String objectKey) {
+        // 서명 URL 경로에는 업로더의 내부 사용자 ID가 포함된다.
+        if (GuestRead.isGuest()) {
+            return null;
+        }
 
         // 1. S3에서 어떤 객체를 가져올지 정보 정의
         GetObjectRequest getReq = GetObjectRequest.builder()
