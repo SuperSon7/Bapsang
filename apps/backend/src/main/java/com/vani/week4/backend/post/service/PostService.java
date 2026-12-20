@@ -15,6 +15,7 @@ import com.vani.week4.backend.global.dto.SliceResponse;
 import com.vani.week4.backend.post.entity.Post;
 import com.vani.week4.backend.post.entity.PostStatus;
 import com.vani.week4.backend.post.entity.PostContent;
+import com.vani.week4.backend.post.repository.PostFeedRow;
 import com.vani.week4.backend.post.repository.PostRepository;
 import com.vani.week4.backend.global.ImageAudience;
 import com.vani.week4.backend.user.entity.User;
@@ -61,7 +62,7 @@ public class PostService {
             String cursorId, LocalDateTime cursorCreatedAt, int size, ImageAudience audience) {
         // 정렬된 post들 가져오기
         Pageable pageable = PageRequest.of(0, size);
-        Slice<Post> posts = postRepository.findByCursor(cursorId, cursorCreatedAt, pageable);
+        Slice<PostFeedRow> posts = postRepository.findByCursor(cursorId, cursorCreatedAt, pageable);
 
         return convertToSliceResponse(posts, audience);
     }
@@ -69,7 +70,7 @@ public class PostService {
     /**
      * 응답 형태로 변환하는 메서드
      * */
-    private SliceResponse<PostSummaryResponse> convertToSliceResponse(Slice<Post> posts, ImageAudience audience) {
+    private SliceResponse<PostSummaryResponse> convertToSliceResponse(Slice<PostFeedRow> posts, ImageAudience audience) {
         // Entity -> DTO 변환
         List<PostSummaryResponse> items = posts.getContent().stream()
                 .map(post -> toPostSummaryResponse(post, audience))
@@ -83,11 +84,11 @@ public class PostService {
     /**
      * 다음 커서 생성하는 메서드
      * */
-    private SliceResponse.Cursor createNewNextCursor(Slice<Post> posts) {
+    private SliceResponse.Cursor createNewNextCursor(Slice<PostFeedRow> posts) {
         if (!posts.hasNext() || posts.getContent().isEmpty()) {
             return null;
         }
-        Post lastPost = posts.getContent().getLast();
+        PostFeedRow lastPost = posts.getContent().getLast();
         return new SliceResponse.Cursor(
                 lastPost.getId(),
                 lastPost.getCreatedAt()
@@ -97,10 +98,10 @@ public class PostService {
     /**
      * 응답 DTO로 변환하는 메서드
      * */
-    private PostSummaryResponse toPostSummaryResponse(Post post, ImageAudience audience) {
+    private PostSummaryResponse toPostSummaryResponse(PostFeedRow post, ImageAudience audience) {
         String postId = post.getId();
 
-        String profileImageKey = audience.profileKey(post.getUser().getProfileImageKey());
+        String profileImageKey = audience.profileKey(post.getProfileImageKey());
         String authorImageUrl = null;
 
         if (profileImageKey != null && !profileImageKey.isBlank()) {
@@ -112,7 +113,7 @@ public class PostService {
                 post.getTitle(),
                 post.getCreatedAt(),
                 new PostSummaryResponse.Author(
-                        post.getUser().getNickname(),
+                        post.getNickname(),
                         authorImageUrl
                 ),
                 new PostSummaryResponse.Stats(

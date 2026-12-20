@@ -43,11 +43,11 @@ class PublicPostPageTest {
 
         var size = PageRequest.of(0, 2);
         var first = posts.findByCursor(null, null, size);
-        assertThat(first.getContent()).extracting(Post::getId).containsExactly("e", "c");
+        assertThat(first.getContent()).extracting(row -> row.getId()).containsExactly("e", "c");
         assertThat(first.hasNext()).isTrue();
         var last = first.getContent().getLast();
         var second = posts.findByCursor(last.getId(), last.getCreatedAt(), size);
-        assertThat(second.getContent()).extracting(Post::getId).containsExactly("a");
+        assertThat(second.getContent()).extracting(row -> row.getId()).containsExactly("a");
         assertThat(second.hasNext()).isFalse();
     }
 }
