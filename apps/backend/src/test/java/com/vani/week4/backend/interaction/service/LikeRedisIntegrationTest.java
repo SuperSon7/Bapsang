@@ -54,6 +54,7 @@ class LikeRedisIntegrationTest {
     @Autowired EntityManagerFactory entityManagers;
     @Autowired DataSource dataSource;
     @Autowired TransactionTemplate tx;
+    @Autowired LikeCountDelivery delivery;
     @Autowired @Qualifier("likesRedisTemplate") RedisTemplate<String, Object> cache;
     @Autowired @Qualifier("redisLikesConnectionFactory") LettuceConnectionFactory connections;
 
@@ -251,14 +252,30 @@ class LikeRedisIntegrationTest {
     }
 
     @Test
-    void rollbackOfOneMemberLeavesOnlyTheOtherCommittedToggle() {
+    void rollbackOfOneMemberLeavesOnlyTheOtherCommittedToggle() throws Exception {
         cache.opsForValue().set(key, 0);
-        tx.executeWithoutResult(status -> {
-            service.toggleLike(a, post.getId());
-            status.setRollbackOnly();
-        });
-        assertCounts(0);
-        service.toggleLike(b, post.getId());
+        var worker = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> second = tx.execute(status -> {
+                service.toggleLike(a, post.getId());
+                var waiting = worker.submit(() -> service.toggleLike(b, post.getId()));
+                try {
+                    awaitCompletionOrLock(waiting);
+                    assertThat(waiting.isDone()).isFalse();
+                    assertThat(cache.opsForValue().get(key)).isEqualTo("0");
+                    status.setRollbackOnly();
+                    return waiting;
+                } catch (Exception e) {
+                    throw new AssertionError(e);
+                }
+            });
+            second.get(12, TimeUnit.SECONDS);
+        } finally {
+            worker.shutdownNow();
+            assertThat(worker.awaitTermination(12, TimeUnit.SECONDS)).isTrue();
+        }
+        assertThat(likes.existsById(new UserPostLikeId(a.getId(), post.getId()))).isFalse();
+        assertThat(likes.existsById(new UserPostLikeId(b.getId(), post.getId()))).isTrue();
         assertCounts(1);
         scheduler.synLikeCount();
         assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isEqualTo(1);
@@ -319,6 +336,60 @@ class LikeRedisIntegrationTest {
         scheduler.synLikeCount();
         assertCounts(1);
         assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isOne();
+    }
+
+    @Test
+    void repeatedDeliveryAfterLaterCommitUsesCurrentRelations() {
+        service.toggleLike(a, post.getId());
+        service.toggleLike(b, post.getId());
+        var oldNotification = new LikeCountDelivery.Changed(post.getId());
+        delivery.onCommitted(oldNotification);
+        delivery.onCommitted(oldNotification);
+        assertCounts(2);
+        scheduler.synLikeCount();
+        assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isEqualTo(2);
+    }
+
+    @Test
+    void batchOverlappingAWriterOnlyPublishesACommittedCount() throws Exception {
+        service.toggleLike(a, post.getId());
+        var locked = new CountDownLatch(1);
+        var resume = new CountDownLatch(1);
+        var batching = new ThreadLocal<Boolean>();
+        MethodInterceptor holdBatchLock = call -> {
+            Object result = call.proceed();
+            if (Boolean.TRUE.equals(batching.get()) && call.getMethod().getName().equals("lockForLikeUpdate")
+                    && post.getId().equals(call.getArguments()[0])) {
+                locked.countDown();
+                if (!resume.await(12, TimeUnit.SECONDS)) throw new AssertionError("batch lock timeout");
+            }
+            return result;
+        };
+        Advised proxy = (Advised) posts;
+        proxy.addAdvice(0, holdBatchLock);
+        var workers = Executors.newFixedThreadPool(2);
+        try {
+            var batch = workers.submit(() -> {
+                batching.set(true);
+                try { scheduler.synLikeCount(); } finally { batching.remove(); }
+            });
+            assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+            var toggle = workers.submit(() -> service.toggleLike(b, post.getId()));
+            awaitCompletionOrLock(toggle);
+            assertThat(toggle.isDone()).isFalse();
+            resume.countDown();
+            batch.get(12, TimeUnit.SECONDS);
+            toggle.get(12, TimeUnit.SECONDS);
+            assertCounts(2);
+            assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isOne();
+            scheduler.synLikeCount();
+            assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isEqualTo(2);
+        } finally {
+            resume.countDown();
+            workers.shutdownNow();
+            try { assertThat(workers.awaitTermination(12, TimeUnit.SECONDS)).isTrue(); }
+            finally { proxy.removeAdvice(holdBatchLock); }
+        }
     }
 
     private void assertCounts(int expected) {

@@ -5,11 +5,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.Predicate;
 
 @Slf4j
 @Component
@@ -23,8 +24,8 @@ public class LikeCountSynchronizer {
         if (posts.lockForLikeUpdate(postId).isPresent()) counts.replaceFromRelations(postId);
     }
 
-    @Transactional
-    public void syncAll() {
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void syncAll(Predicate<String> awaitingRecovery) {
         log.info("좋아요 수 동기화 시작");
         Set<String> keys = counts.keys();
         if (keys == null || keys.isEmpty()) {
@@ -33,9 +34,10 @@ public class LikeCountSynchronizer {
         }
 
         int syncCount = 0;
-        for (String key : keys) {
+        for (String key : new TreeSet<>(keys)) {
             try {
                 String postId = counts.postIdFromKey(key);
+                if (posts.lockForLikeUpdate(postId).isEmpty() || awaitingRecovery.test(postId)) continue;
                 Integer count = counts.readByKey(key);
                 if (count == null) {
                     continue;
