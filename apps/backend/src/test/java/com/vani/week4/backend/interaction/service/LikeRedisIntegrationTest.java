@@ -27,6 +27,13 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Set;
+import java.util.concurrent.*;
+import javax.sql.DataSource;
+import org.aopalliance.intercept.MethodInterceptor;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.aop.framework.Advised;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -40,6 +47,7 @@ class LikeRedisIntegrationTest {
     @Autowired LikeService service;
     @Autowired LikeSyncScheduler scheduler;
     @Autowired EntityManagerFactory entityManagers;
+    @Autowired DataSource dataSource;
     @Autowired @Qualifier("likesRedisTemplate") RedisTemplate<String, Object> cache;
     @Autowired @Qualifier("redisLikesConnectionFactory") LettuceConnectionFactory connections;
 
@@ -161,6 +169,74 @@ class LikeRedisIntegrationTest {
             assertThat(posts.findById(second.getId()).orElseThrow().getLikeCount()).isEqualTo(4);
         } finally {
             cache.delete(secondKey);
+        }
+    }
+
+    @ParameterizedTest(name = "initial={0}, same member={1}")
+    @CsvSource({"false,true", "true,true", "false,false", "true,false"})
+    void overlappingTogglesObserveTheLastCommittedMembership(boolean initiallyLiked, boolean sameMember) throws Exception {
+        if (initiallyLiked) likes.saveAndFlush(new Like(a, post));
+        User second = sameMember ? a : b;
+        var firstPaused = new CountDownLatch(1);
+        var releaseFirst = new CountDownLatch(1);
+        var isFirst = new ThreadLocal<Boolean>();
+        // Pause the legacy late save/delete, or the serialized writer immediately before its decision.
+        MethodInterceptor gate = invocation -> {
+            String method = invocation.getMethod().getName();
+            if (Boolean.TRUE.equals(isFirst.get()) && Set.of("save", "deleteById", "removeMembership").contains(method)) {
+                firstPaused.countDown();
+                if (!releaseFirst.await(12, TimeUnit.SECONDS)) throw new AssertionError("first writer timed out");
+            }
+            return invocation.proceed();
+        };
+        Advised proxy = (Advised) likes;
+        proxy.addAdvice(0, gate);
+        var workers = Executors.newFixedThreadPool(2);
+        try {
+            var first = workers.submit(() -> {
+                isFirst.set(true);
+                try { service.toggleLike(a, post.getId()); }
+                finally { isFirst.remove(); }
+            });
+            assertThat(firstPaused.await(10, TimeUnit.SECONDS)).isTrue();
+            var secondRequest = workers.submit(() -> service.toggleLike(second, post.getId()));
+            // Release A when B has either committed on the old path or reached an actual database lock.
+            awaitCompletionOrLock(secondRequest);
+            long release = System.nanoTime();
+            releaseFirst.countDown();
+            first.get(12, TimeUnit.SECONDS);
+            secondRequest.get(12, TimeUnit.SECONDS);
+            System.out.printf("LIKE_WAIT initial=%b same=%b release-to-completion-us=%d%n",
+                    initiallyLiked, sameMember, (System.nanoTime() - release) / 1000);
+        } finally {
+            releaseFirst.countDown();
+            workers.shutdownNow();
+            try { assertThat(workers.awaitTermination(12, TimeUnit.SECONDS)).isTrue(); }
+            finally { proxy.removeAdvice(gate); }
+        }
+        int expected = sameMember ? (initiallyLiked ? 1 : 0) : (initiallyLiked ? 1 : 2);
+        assertThat(likes.existsById(new UserPostLikeId(a.getId(), post.getId())))
+                .isEqualTo(sameMember ? initiallyLiked : !initiallyLiked);
+        if (!sameMember) assertThat(likes.existsById(new UserPostLikeId(b.getId(), post.getId()))).isTrue();
+        assertCounts(expected);
+        scheduler.synLikeCount();
+        assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isEqualTo(expected);
+    }
+
+    private void awaitCompletionOrLock(Future<?> request) throws Exception {
+        try (var connection = dataSource.getConnection(); var query = connection.createStatement()) {
+            String sql = connection.getMetaData().getDatabaseProductName().equals("MySQL")
+                    ? "select count(*) from performance_schema.data_lock_waits"
+                    : "select count(*) from information_schema.sessions where blocker_id is not null";
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (!request.isDone() && System.nanoTime() < deadline) {
+                try (var result = query.executeQuery(sql)) {
+                    result.next();
+                    if (result.getInt(1) > 0) return;
+                }
+                Thread.sleep(5);
+            }
+            assertThat(request.isDone()).as("second writer completed or reached a database lock").isTrue();
         }
     }
 
