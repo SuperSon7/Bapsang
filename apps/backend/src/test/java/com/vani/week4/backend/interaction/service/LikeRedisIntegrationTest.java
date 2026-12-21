@@ -515,6 +515,55 @@ class LikeRedisIntegrationTest {
         }
     }
 
+    @Test
+    void lateMissReturnsTheCommittedWinnerAndBatchesKeepItsCount() {
+        int response = afterConcurrentLike(() -> service.getLikeCount(post.getId()));
+        int relations = likes.countByUserPostLikeIdPostId(post.getId());
+        Object stored = cache.opsForValue().get(key);
+        int nextHit = service.getLikeCount(post.getId());
+        scheduler.synLikeCount();
+        int firstBatch = posts.findById(post.getId()).orElseThrow().getLikeCount();
+        scheduler.synLikeCount();
+        int secondBatch = posts.findById(post.getId()).orElseThrow().getLikeCount();
+
+        assertThat(java.util.List.of(response, relations, stored, nextHit, firstBatch, secondBatch))
+                .as("response, committed relations, Redis, next HIT, first and second batch")
+                .containsExactly(1, 1, "1", 1, 1, 1);
+    }
+
+    private int afterConcurrentLike(java.util.function.IntSupplier read) {
+        var counted = new CountDownLatch(1);
+        var reader = Thread.currentThread();
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            var writer = worker.submit(() -> {
+                if (!counted.await(8, TimeUnit.SECONDS)) throw new AssertionError("reader did not count");
+                service.toggleLike(b, post.getId());
+                return null;
+            });
+            MethodInterceptor pauseAfterCount = call -> {
+                Object result = call.proceed();
+                if (Thread.currentThread() == reader && counted.getCount() == 1
+                        && call.getMethod().getName().equals("countByUserPostLikeIdPostId")) {
+                    assertThat(result).isEqualTo(0);
+                    counted.countDown();
+                    writer.get(8, TimeUnit.SECONDS);
+                    assertThat(cache.opsForValue().get(key)).isEqualTo("1");
+                }
+                return result;
+            };
+            Advised proxy = (Advised) likes;
+            proxy.addAdvice(0, pauseAfterCount);
+            try {
+                int result = read.getAsInt();
+                assertThat(counted.getCount()).isZero();
+                return result;
+            } finally {
+                writer.cancel(true);
+                proxy.removeAdvice(pauseAfterCount);
+            }
+        }
+    }
+
     private void assertCounts(int expected) {
         assertThat(likes.countByUserPostLikeIdPostId(post.getId())).isEqualTo(expected);
         try (var connection = connections.getConnection()) {
