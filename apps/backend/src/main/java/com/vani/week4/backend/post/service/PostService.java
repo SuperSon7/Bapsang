@@ -204,7 +204,10 @@ public class PostService {
 
         post.updateModifiedDate();
         Boolean isLiked = likeRepository.existsByUserIdAndPostId(user.getId(), postId);
-        String postImageUrl = s3Service.createPresignedGetUrl(post.getPostContent().getPostImageKey());
+        String imageKey = postContent.getPostImageKey();
+        String postImageUrl = imageKey == null || imageKey.isBlank()
+                ? null
+                : s3Service.createPresignedGetUrl(imageKey);
 
         return toPostDetailResponse(post, postImageUrl, isLiked);
     }
