@@ -40,6 +40,10 @@ jobs:
         env:
           SPRING_DATA_REDIS_HOST: 127.0.0.1
           SPRING_DATA_REDIS_PORT: ${{ job.services.redis.ports[6379] }}
+          # Offline S3 URL signing uses the AWS SDK default credential chain.
+          AWS_ACCESS_KEY_ID: test
+          AWS_SECRET_ACCESS_KEY: test
+          AWS_EC2_METADATA_DISABLED: 'true'
         run: ./gradlew test
       - name: Build executable JAR
         run: ./gradlew bootJar
