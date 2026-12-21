@@ -1,5 +1,7 @@
 package com.vani.week4.backend.interaction.repository;
 
+import java.util.List;
+
 import com.vani.week4.backend.interaction.entity.Like;
 import com.vani.week4.backend.interaction.entity.UserPostLikeId;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -28,6 +30,22 @@ public interface LikeRepository extends JpaRepository<Like, UserPostLikeId> {
     }
 
     int countByUserPostLikeIdPostId(String postId);
+
+    interface PostCount {
+        String getPostId();
+        long getTotal();
+    }
+
+    @Query("""
+            SELECT l.userPostLikeId.postId AS postId, COUNT(l) AS total
+            FROM Like l WHERE l.userPostLikeId.postId IN :ids GROUP BY l.userPostLikeId.postId
+            """)
+    List<PostCount> countByPostIds(@Param("ids") List<String> ids);
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED, readOnly = true)
+    default List<PostCount> countCommittedByPostIds(List<String> ids) {
+        return countByPostIds(ids);
+    }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED, readOnly = true)
     default int countCommittedForReadMiss(String postId) {
