@@ -29,6 +29,22 @@ public interface LikeRepository extends JpaRepository<Like, UserPostLikeId> {
 
     int countByUserPostLikeIdPostId(String postId);
 
+    interface PostCount {
+        String getPostId();
+        long getTotal();
+    }
+
+    @Query("""
+            SELECT l.userPostLikeId.postId AS postId, COUNT(l) AS total
+            FROM Like l WHERE l.userPostLikeId.postId IN :ids GROUP BY l.userPostLikeId.postId
+            """)
+    java.util.List<PostCount> countByPostIds(@Param("ids") java.util.List<String> ids);
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED, readOnly = true)
+    default java.util.List<PostCount> countCommittedByPostIds(java.util.List<String> ids) {
+        return countByPostIds(ids);
+    }
+
     @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED, readOnly = true)
     default int countCommittedForReadMiss(String postId) {
         return countByUserPostLikeIdPostId(postId);

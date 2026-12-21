@@ -83,6 +83,11 @@ public class LikeService {
         return exists;
     }
 
+    @Transactional(readOnly = true)
+    public java.util.Map<String, Integer> getLikeCounts(java.util.List<String> ids) {
+        return counts.getLikeCounts(ids);
+    }
+
     /**
      * Redis에서 좋아요수를 조회하고 없다면 DB에서 로드합니다.
      */
