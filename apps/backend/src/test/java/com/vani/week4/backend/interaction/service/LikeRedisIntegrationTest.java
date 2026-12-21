@@ -531,6 +531,26 @@ class LikeRedisIntegrationTest {
                 .containsExactly(1, 1, "1", 1, 1, 1);
     }
 
+    @Test
+    void disappearingWinnerReturnsFreshCommittedCountWithoutRepopulatingTheKey() {
+        // Remove only this fixture's key between the failed SETNX and its real Redis GET.
+        var reader = new LikeCountCache(likes, cache) {
+            int reads;
+            @Override Integer readByKey(String lookupKey) {
+                if (++reads == 2) assertThat(cache.delete(lookupKey)).isTrue();
+                return super.readByKey(lookupKey);
+            }
+        };
+        int response = afterConcurrentLike(() -> tx.execute(status -> reader.getLikeCount(post.getId())));
+
+        assertThat(reader.reads).isEqualTo(2);
+        assertThat(likes.countByUserPostLikeIdPostId(post.getId())).isOne();
+        assertThat(cache.hasKey(key)).isFalse();
+        assertThat(response).isOne();
+        assertThat(service.getLikeCount(post.getId())).isOne();
+        assertCounts(1);
+    }
+
     private int afterConcurrentLike(java.util.function.IntSupplier read) {
         var counted = new CountDownLatch(1);
         var reader = Thread.currentThread();
