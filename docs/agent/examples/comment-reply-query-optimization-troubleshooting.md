@@ -70,7 +70,7 @@ The query itself was not wrong. The problem was the repeated per-root call patte
 Validated with:
 
 ```bash
-./gradlew test --tests com.vani.week4.backend.comment.service.CommentServiceTest
+./gradlew test --tests com.bapsang.backend.comment.service.CommentServiceTest
 ```
 
 Result:

@@ -49,7 +49,7 @@
 관심사의 분리(Separation of Concerns)를 통해 유지보수성과 테스트 용이성을 확보했습니다.
 
 ```text
-src/main/java/com/vani/community
+src/main/java/com/bapsang/backend
 ├── controller/       # Presentation Layer: 요청 검증 및 응답 처리
 ├── service/          # Business Layer: 트랜잭션 관리 및 핵심 로직
 ├── repository/       # Data Access Layer: JPA 및 QueryDSL 사용

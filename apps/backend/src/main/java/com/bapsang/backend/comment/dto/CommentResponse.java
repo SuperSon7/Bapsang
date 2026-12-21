@@ -1,6 +1,6 @@
 package com.bapsang.backend.comment.dto;
 
-import com.vani.week4.backend.comment.entity.CommentStatus;
+import com.bapsang.backend.comment.entity.CommentStatus;
 
 import java.time.LocalDateTime;
 import java.util.List;

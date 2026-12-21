@@ -1,6 +1,6 @@
 package com.bapsang.backend.infra.S3.dto;
 
-import com.vani.week4.backend.infra.S3.FileCategory;
+import com.bapsang.backend.infra.S3.FileCategory;
 import jakarta.validation.constraints.NotBlank;
 
 /**

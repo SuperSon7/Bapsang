@@ -20,7 +20,7 @@ spring:
 logging:
   level:
     root: info
-    com.vani.week4.backend: info
+    com.bapsang.backend: info
 
 
 # === JWT: 시크릿과 토큰 만료 시간 설정
