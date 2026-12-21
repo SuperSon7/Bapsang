@@ -1,6 +1,7 @@
 package com.vani.week4.backend.post;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.vani.week4.backend.interaction.entity.Like;
 import com.vani.week4.backend.support.fixture.PostFixture;
 import com.vani.week4.backend.support.fixture.UserFixture;
 import jakarta.persistence.EntityManager;
@@ -13,6 +14,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.RedisConnectionFailureException;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.test.context.ActiveProfiles;
@@ -130,5 +132,52 @@ class FeedLikeReadTest {
         assertThat(capture.statements).singleElement().asString().contains("like_count").doesNotContain("post_contents");
         verify(values).multiGet(anyCollection());
         verifyNoMoreInteractions(values);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void redisFailureRecountsOnlyNullStoredCounts(boolean failDuringFill) throws Exception {
+        var users = IntStream.range(0, 3).mapToObj(i -> UserFixture.user("u" + i, "nick" + i)).toList();
+        users.forEach(em::persist);
+        var ids = List.of("p4", "p3", "p2", "p1");
+        var relations = List.of(0, 1, 3, 2);
+        for (int i = 0; i < ids.size(); i++) {
+            var post = PostFixture.post(ids.get(i), users.getFirst());
+            ReflectionTestUtils.setField(post, "createdAt", LocalDateTime.of(2091, 1, 1, 0, 0));
+            post.updateLikeCount(i == 3 ? 5000 : null);
+            em.persist(post);
+            for (int j = 0; j < relations.get(i); j++) em.persist(new Like(users.get(j), post));
+        }
+        em.flush();
+        em.clear();
+        capture.statements.clear();
+
+        var keys = ids.stream().map(id -> "post:like:" + id).toList();
+        var outage = new RedisConnectionFailureException("fixture offline");
+        when(redis.opsForValue()).thenReturn(values);
+        if (failDuringFill) {
+            when(values.multiGet(keys)).thenReturn(java.util.Collections.nCopies(ids.size(), null));
+            when(redis.executePipelined(any(RedisCallback.class))).thenThrow(outage);
+        } else {
+            when(values.multiGet(keys)).thenThrow(outage);
+        }
+
+        var response = mvc.perform(get("/api/v1/posts").param("size", "4"))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        var items = json.readTree(response.getContentAsByteArray()).get("items");
+        var expected = List.of(0, 1, 3, 5000);
+        assertThat(items.size()).isEqualTo(ids.size());
+        for (int i = 0; i < ids.size(); i++) {
+            assertThat(items.get(i).get("postId").asText()).isEqualTo(ids.get(i));
+            assertThat(items.get(i).at("/stats/likeCount")).isEqualTo(json.getNodeFactory().numberNode(expected.get(i)));
+        }
+        assertThat(capture.statements).hasSize(failDuringFill ? 3 : 2);
+        var groupSizes = capture.statements.stream().filter(sql -> sql.contains("group by"))
+                .map(sql -> sql.chars().filter(c -> c == '?').count()).toList();
+        assertThat(groupSizes).isEqualTo(failDuringFill ? List.of(4L, 3L) : List.of(3L));
+        verify(redis).opsForValue();
+        verify(values).multiGet(keys);
+        verify(redis, times(failDuringFill ? 1 : 0)).executePipelined(any(RedisCallback.class));
+        verifyNoMoreInteractions(redis, values);
     }
 }

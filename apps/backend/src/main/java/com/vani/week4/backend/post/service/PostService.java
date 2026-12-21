@@ -30,7 +30,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.util.HtmlUtils;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * @author vani
@@ -70,12 +72,28 @@ public class PostService {
         return convertToSliceResponse(posts, audience);
     }
 
+    private Map<String, Integer> feedLikeCounts(List<PostFeedRow> posts) {
+        var cached = likeService.getLikeCounts(posts.stream().map(PostFeedRow::getId).toList());
+        var missing = posts.stream()
+                .filter(post -> post.getLikeCount() == null && !cached.containsKey(post.getId()))
+                .map(PostFeedRow::getId)
+                .toList();
+        if (missing.isEmpty()) return cached;
+
+        // 장애 시 재집계는 응답에만 사용한다. 관계가 없는 글은 GROUP BY 결과에 없다.
+        var counts = new HashMap<>(cached);
+        missing.forEach(id -> counts.put(id, 0));
+        likeRepository.countByPostIds(missing)
+                .forEach(row -> counts.put(row.getPostId(), Math.toIntExact(row.getTotal())));
+        return counts;
+    }
+
     /**
      * 응답 형태로 변환하는 메서드
      * */
     private SliceResponse<PostSummaryResponse> convertToSliceResponse(Slice<PostFeedRow> posts, ImageAudience audience) {
         if (posts.isEmpty()) return new SliceResponse<>(List.of(), null, false);
-        var counts = likeService.getLikeCounts(posts.getContent().stream().map(PostFeedRow::getId).toList());
+        var counts = feedLikeCounts(posts.getContent());
         List<PostSummaryResponse> items = posts.getContent().stream()
                 .map(post -> toPostSummaryResponse(post, audience, counts.getOrDefault(post.getId(), post.getLikeCount())))
                 .toList();
