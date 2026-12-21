@@ -25,6 +25,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.util.HtmlUtils;
 
@@ -50,7 +51,7 @@ public class PostService {
      * @param cursorCreatedAt : 커서 페이징을 위한 생성일자
      * @param size : 요청을 통해 가져올 게시글 수
      * */
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.READ_COMMITTED)
     public SliceResponse<PostSummaryResponse> getPosts(
             String cursorId,
             LocalDateTime cursorCreatedAt,
@@ -59,7 +60,7 @@ public class PostService {
         return getPosts(cursorId, cursorCreatedAt, size, ImageAudience.GUEST);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.READ_COMMITTED)
     public SliceResponse<PostSummaryResponse> getPosts(
             String cursorId, LocalDateTime cursorCreatedAt, int size, ImageAudience audience) {
         // 정렬된 post들 가져오기
