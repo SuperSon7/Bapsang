@@ -13,7 +13,6 @@ import com.vani.week4.backend.support.fixture.UserFixture;
 import com.vani.week4.backend.user.entity.User;
 import com.vani.week4.backend.user.repository.UserRepository;
 import jakarta.persistence.EntityManagerFactory;
-import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,7 +40,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
+@DataJpaTest
 @Import({RedisConfig.class, LikeCountCache.class, LikeService.class, LikeCountSynchronizer.class,
         LikeCountDelivery.class, LikeSyncScheduler.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -51,6 +50,7 @@ class LikeRedisIntegrationTest {
     @Autowired LikeRepository likes;
     @Autowired LikeService service;
     @Autowired LikeSyncScheduler scheduler;
+    @Autowired LikeCountSynchronizer synchronizer;
     @Autowired EntityManagerFactory entityManagers;
     @Autowired DataSource dataSource;
     @Autowired TransactionTemplate tx;
@@ -163,15 +163,18 @@ class LikeRedisIntegrationTest {
     void twoCachedPostsCommitInIndependentDatabaseTransactions() {
         Post second = posts.saveAndFlush(PostFixture.post(UlidCreator.getUlid().toString(), b));
         String secondKey = "post:like:" + second.getId();
-        var statistics = entityManagers.unwrap(SessionFactory.class).getStatistics();
+        var transactions = new java.util.HashMap<String, Object>();
         try {
             cache.opsForValue().set(key, 3);
             cache.opsForValue().set(secondKey, 4);
-            long commitsBeforeSync = statistics.getSuccessfulTransactionCount();
 
-            scheduler.synLikeCount();
+            synchronizer.syncAll(id -> {
+                transactions.put(id, TransactionSynchronizationManager.getResource(entityManagers));
+                return delivery.isPending(id);
+            });
 
-            assertThat(statistics.getSuccessfulTransactionCount() - commitsBeforeSync).isEqualTo(2);
+            assertThat(transactions).extractingByKeys(post.getId(), second.getId())
+                    .doesNotContainNull().doesNotHaveDuplicates();
             assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isEqualTo(3);
             assertThat(posts.findById(second.getId()).orElseThrow().getLikeCount()).isEqualTo(4);
         } finally {
