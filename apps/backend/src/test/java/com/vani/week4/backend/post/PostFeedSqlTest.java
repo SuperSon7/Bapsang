@@ -34,7 +34,7 @@ import java.util.Locale;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:post-feed;MODE=MySQL")
+@SpringBootTest(properties = "spring.datasource.url=${SPRING_DATASOURCE_URL:jdbc:h2:mem:post-feed;MODE=MySQL}")
 @ActiveProfiles("test")
 @Transactional
 class PostFeedSqlTest {
@@ -100,7 +100,7 @@ class PostFeedSqlTest {
 
     @Test
     void tiedCursorPreservesJsonAndAudience() throws Exception {
-        when(likes.getLikeCount("e")).thenReturn(7);
+        when(likes.getLikeCounts(anyList())).thenReturn(java.util.Map.of("e", 7));
         var first = service.getPosts(null, null, 2);
         assertThat(first.items()).extracting(PostSummaryResponse::postId).containsExactly("e", "c");
         assertThat(first.hasMore()).isTrue();
@@ -128,5 +128,7 @@ class PostFeedSqlTest {
     void detailStillLoadsBody() {
         assertThat(service.getPostDetail("e", null).contentDetail().content()).isEqualTo("body-e");
         assertThat(capture.statements).anyMatch(sql -> sql.contains("post_contents"));
+        verify(likes).getLikeCount("e");
+        verify(likes, never()).getLikeCounts(anyList());
     }
 }

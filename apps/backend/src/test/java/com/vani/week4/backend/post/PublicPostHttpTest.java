@@ -48,7 +48,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:public-posts;MODE=MySQL")
+@SpringBootTest(properties = "spring.datasource.url=${SPRING_DATASOURCE_URL:jdbc:h2:mem:public-posts;MODE=MySQL}")
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
 @Transactional

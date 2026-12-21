@@ -23,7 +23,7 @@ public interface PostRepository extends JpaRepository<Post, String> {
 
     String ACTIVE_FEED = """
             SELECT p.id AS id, p.title AS title, p.createdAt AS createdAt,
-                   p.commentCount AS commentCount, p.viewCount AS viewCount,
+                   p.likeCount AS likeCount, p.commentCount AS commentCount, p.viewCount AS viewCount,
                    u.nickname AS nickname, u.profileImageKey AS profileImageKey
             FROM Post p LEFT JOIN p.user u
             WHERE p.postStatus = com.vani.week4.backend.post.entity.PostStatus.ACTIVE

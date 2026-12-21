@@ -50,6 +50,7 @@ public class PostService {
      * @param cursorCreatedAt : 커서 페이징을 위한 생성일자
      * @param size : 요청을 통해 가져올 게시글 수
      * */
+    @Transactional(readOnly = true)
     public SliceResponse<PostSummaryResponse> getPosts(
             String cursorId,
             LocalDateTime cursorCreatedAt,
@@ -58,6 +59,7 @@ public class PostService {
         return getPosts(cursorId, cursorCreatedAt, size, ImageAudience.GUEST);
     }
 
+    @Transactional(readOnly = true)
     public SliceResponse<PostSummaryResponse> getPosts(
             String cursorId, LocalDateTime cursorCreatedAt, int size, ImageAudience audience) {
         // 정렬된 post들 가져오기
@@ -71,9 +73,10 @@ public class PostService {
      * 응답 형태로 변환하는 메서드
      * */
     private SliceResponse<PostSummaryResponse> convertToSliceResponse(Slice<PostFeedRow> posts, ImageAudience audience) {
-        // Entity -> DTO 변환
+        if (posts.isEmpty()) return new SliceResponse<>(List.of(), null, false);
+        var counts = likeService.getLikeCounts(posts.getContent().stream().map(PostFeedRow::getId).toList());
         List<PostSummaryResponse> items = posts.getContent().stream()
-                .map(post -> toPostSummaryResponse(post, audience))
+                .map(post -> toPostSummaryResponse(post, audience, counts.getOrDefault(post.getId(), post.getLikeCount())))
                 .toList();
 
         SliceResponse.Cursor nextCursor = createNewNextCursor(posts);
@@ -98,7 +101,7 @@ public class PostService {
     /**
      * 응답 DTO로 변환하는 메서드
      * */
-    private PostSummaryResponse toPostSummaryResponse(PostFeedRow post, ImageAudience audience) {
+    private PostSummaryResponse toPostSummaryResponse(PostFeedRow post, ImageAudience audience, int likeCount) {
         String postId = post.getId();
 
         String profileImageKey = audience.profileKey(post.getProfileImageKey());
@@ -117,7 +120,7 @@ public class PostService {
                         authorImageUrl
                 ),
                 new PostSummaryResponse.Stats(
-                        likeService.getLikeCount(postId),
+                        likeCount,
                         post.getCommentCount(),
                         post.getViewCount()
                 )
