@@ -94,6 +94,27 @@ class FeedLikeReadTest {
         verifyNoInteractions(redis);
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void lostConnectionDuringRecoveryUsesStoredCounts(boolean failDuringReread) throws Exception {
+        var keys = seed(2).stream().map(id -> "post:like:" + id).toList();
+        var outage = new RedisConnectionFailureException("fixture offline");
+        when(values.multiGet(keys)).thenReturn(java.util.Arrays.asList(null, null)).thenThrow(outage);
+        var fill = when(redis.executePipelined(any(org.springframework.data.redis.core.RedisCallback.class)));
+        if (failDuringReread) fill.thenReturn(List.of(false, false));
+        else fill.thenThrow(outage);
+
+        var response = mvc.perform(get("/api/v1/posts").param("size", "2"))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        var items = json.readTree(response.getContentAsByteArray()).get("items");
+        assertThat(items.get(0).at("/stats/likeCount").intValue()).isEqualTo(12);
+        assertThat(items.get(1).at("/stats/likeCount").intValue()).isEqualTo(11);
+        assertThat(capture.statements).hasSize(2).anyMatch(sql -> sql.contains("group by"));
+        verify(redis).executePipelined(any(org.springframework.data.redis.core.RedisCallback.class));
+        verify(values, times(failDuringReread ? 2 : 1)).multiGet(keys);
+        verifyNoMoreInteractions(values);
+    }
+
     @Test
     void unavailableRedisReturnsStoredCountFromPageSelect() throws Exception {
         seed(2);
