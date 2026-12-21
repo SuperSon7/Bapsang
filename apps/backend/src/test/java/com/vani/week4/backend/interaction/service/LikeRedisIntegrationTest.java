@@ -1,5 +1,9 @@
 package com.vani.week4.backend.interaction.service;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
 import com.github.f4b6a3.ulid.UlidCreator;
 import com.vani.week4.backend.global.config.RedisConfig;
 import com.vani.week4.backend.interaction.entity.Like;
@@ -549,6 +553,73 @@ class LikeRedisIntegrationTest {
         assertThat(response).isOne();
         assertThat(service.getLikeCount(post.getId())).isOne();
         assertCounts(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void batchMissKeepsIndependentWinnersAndRecountsOnlyVanishedKeys(boolean vanish) throws Exception {
+        var second = posts.saveAndFlush(PostFixture.post(UlidCreator.getUlid().toString(), a));
+        var coldId = UlidCreator.getUlid().toString();
+        var stableId = UlidCreator.getUlid().toString();
+        var ids = List.of(post.getId(), stableId, second.getId(), coldId);
+        var calls = new ArrayList<List<String>>();
+        var groups = new ArrayList<List<String>>();
+        var firstCount = new CountDownLatch(1);
+        var reader = Thread.currentThread();
+        var counts = new LikeCountCache(likes, cache) {
+            @Override List<Object> readPage(List<String> postIds) {
+                calls.add(List.copyOf(postIds));
+                if (vanish && calls.size() == 2) {
+                    cache.delete(List.of(key, "post:like:" + second.getId()));
+                }
+                return super.readPage(postIds);
+            }
+        };
+        var proxy = (Advised) likes;
+        cache.opsForValue().set("post:like:" + stableId, 7);
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            var writer = worker.submit(() -> {
+                if (!firstCount.await(8, TimeUnit.SECONDS)) throw new AssertionError("group count timeout");
+                service.toggleLike(b, post.getId());
+                service.toggleLike(b, second.getId());
+                return null;
+            });
+            MethodInterceptor gate = call -> {
+                Object result = call.proceed();
+                if (reader == Thread.currentThread() && call.getMethod().getName().equals("countByPostIds")) {
+                    @SuppressWarnings("unchecked")
+                    var queried = (List<String>) call.getArguments()[0];
+                    groups.add(List.copyOf(queried));
+                    if (firstCount.getCount() == 1) {
+                        firstCount.countDown();
+                        writer.get(8, TimeUnit.SECONDS);
+                    }
+                }
+                return result;
+            };
+            proxy.addAdvice(0, gate);
+            try {
+                var result = tx.execute(status -> counts.getLikeCounts(ids));
+                assertThat(result).containsExactlyInAnyOrderEntriesOf(
+                        Map.of(post.getId(), 1, stableId, 7, second.getId(), 1, coldId, 0));
+                var losers = List.of(post.getId(), second.getId());
+                assertThat(calls).containsExactly(ids, losers);
+                assertThat(groups.getFirst()).containsExactly(post.getId(), second.getId(), coldId);
+                assertThat(groups).hasSize(vanish ? 2 : 1);
+                if (vanish) assertThat(groups.getLast()).isEqualTo(losers);
+                for (String id : losers) assertThat(cache.hasKey("post:like:" + id)).isEqualTo(!vanish);
+                assertThat(cache.opsForValue().get("post:like:" + coldId)).isEqualTo("0");
+                assertThat(counts.getLikeCounts(ids)).isEqualTo(result);
+                scheduler.synLikeCount();
+                assertCounts(1);
+                assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isOne();
+            } finally {
+                writer.cancel(true);
+                proxy.removeAdvice(gate);
+            }
+        } finally {
+            cache.delete(ids.stream().map(id -> "post:like:" + id).toList());
+        }
     }
 
     private int afterConcurrentLike(java.util.function.IntSupplier read) {
