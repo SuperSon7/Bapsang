@@ -1,5 +1,9 @@
 package com.vani.week4.backend.interaction.service;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
 import com.github.f4b6a3.ulid.UlidCreator;
 import com.vani.week4.backend.global.config.RedisConfig;
 import com.vani.week4.backend.interaction.entity.Like;
@@ -557,16 +561,16 @@ class LikeRedisIntegrationTest {
         var second = posts.saveAndFlush(PostFixture.post(UlidCreator.getUlid().toString(), a));
         var coldId = UlidCreator.getUlid().toString();
         var stableId = UlidCreator.getUlid().toString();
-        var ids = java.util.List.of(post.getId(), stableId, second.getId(), coldId);
-        var calls = new java.util.ArrayList<java.util.List<String>>();
-        var groups = new java.util.ArrayList<java.util.List<String>>();
+        var ids = List.of(post.getId(), stableId, second.getId(), coldId);
+        var calls = new ArrayList<List<String>>();
+        var groups = new ArrayList<List<String>>();
         var firstCount = new CountDownLatch(1);
         var reader = Thread.currentThread();
         var counts = new LikeCountCache(likes, cache) {
-            @Override java.util.List<Object> readPage(java.util.List<String> postIds) {
-                calls.add(java.util.List.copyOf(postIds));
+            @Override List<Object> readPage(List<String> postIds) {
+                calls.add(List.copyOf(postIds));
                 if (vanish && calls.size() == 2) {
-                    cache.delete(java.util.List.of(key, "post:like:" + second.getId()));
+                    cache.delete(List.of(key, "post:like:" + second.getId()));
                 }
                 return super.readPage(postIds);
             }
@@ -584,8 +588,8 @@ class LikeRedisIntegrationTest {
                 Object result = call.proceed();
                 if (reader == Thread.currentThread() && call.getMethod().getName().equals("countByPostIds")) {
                     @SuppressWarnings("unchecked")
-                    var queried = (java.util.List<String>) call.getArguments()[0];
-                    groups.add(java.util.List.copyOf(queried));
+                    var queried = (List<String>) call.getArguments()[0];
+                    groups.add(List.copyOf(queried));
                     if (firstCount.getCount() == 1) {
                         firstCount.countDown();
                         writer.get(8, TimeUnit.SECONDS);
@@ -597,8 +601,8 @@ class LikeRedisIntegrationTest {
             try {
                 var result = tx.execute(status -> counts.getLikeCounts(ids));
                 assertThat(result).containsExactlyInAnyOrderEntriesOf(
-                        java.util.Map.of(post.getId(), 1, stableId, 7, second.getId(), 1, coldId, 0));
-                var losers = java.util.List.of(post.getId(), second.getId());
+                        Map.of(post.getId(), 1, stableId, 7, second.getId(), 1, coldId, 0));
+                var losers = List.of(post.getId(), second.getId());
                 assertThat(calls).containsExactly(ids, losers);
                 assertThat(groups.getFirst()).containsExactly(post.getId(), second.getId(), coldId);
                 assertThat(groups).hasSize(vanish ? 2 : 1);

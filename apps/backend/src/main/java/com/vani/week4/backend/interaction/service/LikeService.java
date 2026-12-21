@@ -1,5 +1,8 @@
 package com.vani.week4.backend.interaction.service;
 
+import java.util.List;
+import java.util.Map;
+
 import com.vani.week4.backend.global.ErrorCode;
 import com.vani.week4.backend.global.exception.PostNotFoundException;
 import com.vani.week4.backend.interaction.repository.LikeRepository;
@@ -84,7 +87,7 @@ public class LikeService {
     }
 
     @Transactional(readOnly = true)
-    public java.util.Map<String, Integer> getLikeCounts(java.util.List<String> ids) {
+    public Map<String, Integer> getLikeCounts(List<String> ids) {
         return counts.getLikeCounts(ids);
     }
 
