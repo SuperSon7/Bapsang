@@ -1,9 +1,9 @@
 package com.vani.week4.backend.infra.S3;
 
-import com.vani.week4.backend.global.ErrorCode;
-import com.vani.week4.backend.global.exception.FileSizeExceedException;
-import com.vani.week4.backend.global.exception.InvalidContentTypeException;
-import com.vani.week4.backend.infra.S3.dto.PresignResponse;
+import com.bapsang.backend.global.ErrorCode;
+import com.bapsang.backend.global.exception.FileSizeExceedException;
+import com.bapsang.backend.global.exception.InvalidContentTypeException;
+import com.bapsang.backend.infra.S3.dto.PresignResponse;
 import com.vani.week4.backend.infra.StorageService;
 import lombok.RequiredArgsConstructor;
 

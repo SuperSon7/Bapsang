@@ -1,17 +1,17 @@
 package com.vani.week4.backend.user.service;
 
-import com.vani.week4.backend.auth.dto.request.SignUpRequest;
+import com.bapsang.backend.auth.dto.request.SignUpRequest;
 import com.vani.week4.backend.auth.service.AuthService;
 import com.vani.week4.backend.infra.S3.S3Service;
-import com.vani.week4.backend.user.dto.WithdrawRequest;
+import com.bapsang.backend.user.dto.WithdrawRequest;
 import com.vani.week4.backend.auth.entity.Auth;
 import com.vani.week4.backend.auth.entity.ProviderType;
-import com.vani.week4.backend.global.ErrorCode;
-import com.vani.week4.backend.global.exception.AuthNotFoundException;
-import com.vani.week4.backend.global.exception.InvalidPasswordException;
-import com.vani.week4.backend.global.exception.UserNotFoundException;
-import com.vani.week4.backend.user.dto.UserResponse;
-import com.vani.week4.backend.user.dto.UserUpdateRequest;
+import com.bapsang.backend.global.ErrorCode;
+import com.bapsang.backend.global.exception.AuthNotFoundException;
+import com.bapsang.backend.global.exception.InvalidPasswordException;
+import com.bapsang.backend.global.exception.UserNotFoundException;
+import com.bapsang.backend.user.dto.UserResponse;
+import com.bapsang.backend.user.dto.UserUpdateRequest;
 import com.vani.week4.backend.user.entity.User;
 import com.vani.week4.backend.user.entity.UserStatus;
 import com.vani.week4.backend.user.repository.UserRepository;

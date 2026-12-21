@@ -1,0 +1,19 @@
+package com.bapsang.backend.global.exception;
+
+import com.bapsang.backend.global.ErrorCode;
+import lombok.Getter;
+
+/**
+ * @author vani
+ * @since 10/13/25
+ */
+@Getter
+public class InvalidTokenException extends RuntimeException{
+
+    private final ErrorCode errorCode;
+
+    public InvalidTokenException(ErrorCode errorCode) {
+        super(errorCode.getMessage());
+        this.errorCode = errorCode;
+    }
+}

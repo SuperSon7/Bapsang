@@ -1,15 +1,15 @@
 package com.vani.week4.backend.comment.service;
 
 import com.github.f4b6a3.ulid.UlidCreator;
-import com.vani.week4.backend.comment.dto.CommentCreateRequest;
-import com.vani.week4.backend.comment.dto.CommentResponse;
-import com.vani.week4.backend.comment.dto.CommentUpdateRequest;
-import com.vani.week4.backend.comment.dto.CommentUpdateResponse;
+import com.bapsang.backend.comment.dto.CommentCreateRequest;
+import com.bapsang.backend.comment.dto.CommentResponse;
+import com.bapsang.backend.comment.dto.CommentUpdateRequest;
+import com.bapsang.backend.comment.dto.CommentUpdateResponse;
 import com.vani.week4.backend.comment.entity.Comment;
 import com.vani.week4.backend.comment.repository.CommentRepository;
-import com.vani.week4.backend.global.ErrorCode;
-import com.vani.week4.backend.global.dto.SliceResponse;
-import com.vani.week4.backend.global.exception.*;
+import com.bapsang.backend.global.ErrorCode;
+import com.bapsang.backend.global.dto.SliceResponse;
+import com.bapsang.backend.global.exception.*;
 import com.vani.week4.backend.post.entity.Post;
 import com.vani.week4.backend.post.repository.PostRepository;
 import com.vani.week4.backend.user.entity.User;

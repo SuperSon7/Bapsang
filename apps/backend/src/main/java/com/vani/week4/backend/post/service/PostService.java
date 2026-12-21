@@ -1,17 +1,17 @@
 package com.vani.week4.backend.post.service;
 
 import com.github.f4b6a3.ulid.UlidCreator;
-import com.vani.week4.backend.global.ErrorCode;
-import com.vani.week4.backend.global.exception.PostNotFoundException;
-import com.vani.week4.backend.global.exception.UnauthorizedException;
+import com.bapsang.backend.global.ErrorCode;
+import com.bapsang.backend.global.exception.PostNotFoundException;
+import com.bapsang.backend.global.exception.UnauthorizedException;
 import com.vani.week4.backend.infra.S3.S3Service;
 import com.vani.week4.backend.interaction.repository.LikeRepository;
 import com.vani.week4.backend.interaction.service.LikeService;
-import com.vani.week4.backend.post.dto.request.PostCreateRequest;
-import com.vani.week4.backend.post.dto.request.PostUpdateRequest;
-import com.vani.week4.backend.post.dto.response.PostDetailResponse;
-import com.vani.week4.backend.post.dto.response.PostSummaryResponse;
-import com.vani.week4.backend.global.dto.SliceResponse;
+import com.bapsang.backend.post.dto.request.PostCreateRequest;
+import com.bapsang.backend.post.dto.request.PostUpdateRequest;
+import com.bapsang.backend.post.dto.response.PostDetailResponse;
+import com.bapsang.backend.post.dto.response.PostSummaryResponse;
+import com.bapsang.backend.global.dto.SliceResponse;
 import com.vani.week4.backend.post.entity.Post;
 import com.vani.week4.backend.post.entity.PostContent;
 import com.vani.week4.backend.post.repository.PostRepository;

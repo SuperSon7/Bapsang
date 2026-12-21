@@ -1,11 +1,11 @@
 package com.vani.week4.backend.user;
 
-import com.vani.week4.backend.user.dto.WithdrawRequest;
+import com.bapsang.backend.user.dto.WithdrawRequest;
 import com.vani.week4.backend.auth.service.AuthService;
 import com.vani.week4.backend.global.CurrentUser;
-import com.vani.week4.backend.user.dto.PasswordUpdateRequest;
-import com.vani.week4.backend.user.dto.UserResponse;
-import com.vani.week4.backend.user.dto.UserUpdateRequest;
+import com.bapsang.backend.user.dto.PasswordUpdateRequest;
+import com.bapsang.backend.user.dto.UserResponse;
+import com.bapsang.backend.user.dto.UserUpdateRequest;
 import com.vani.week4.backend.user.entity.User;
 import com.vani.week4.backend.user.service.UserService;
 import jakarta.validation.Valid;

@@ -1,8 +1,8 @@
 package com.vani.week4.backend.infra.S3;
 
 import com.vani.week4.backend.global.CurrentUser;
-import com.vani.week4.backend.infra.S3.dto.PresignRequest;
-import com.vani.week4.backend.infra.S3.dto.PresignResponse;
+import com.bapsang.backend.infra.S3.dto.PresignRequest;
+import com.bapsang.backend.infra.S3.dto.PresignResponse;
 import com.vani.week4.backend.infra.StorageService;
 import com.vani.week4.backend.user.entity.User;
 import lombok.AccessLevel;

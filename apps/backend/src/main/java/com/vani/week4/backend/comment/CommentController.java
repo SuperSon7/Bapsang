@@ -1,12 +1,12 @@
 package com.vani.week4.backend.comment;
 
-import com.vani.week4.backend.comment.dto.CommentCreateRequest;
-import com.vani.week4.backend.comment.dto.CommentResponse;
-import com.vani.week4.backend.comment.dto.CommentUpdateRequest;
-import com.vani.week4.backend.comment.dto.CommentUpdateResponse;
+import com.bapsang.backend.comment.dto.CommentCreateRequest;
+import com.bapsang.backend.comment.dto.CommentResponse;
+import com.bapsang.backend.comment.dto.CommentUpdateRequest;
+import com.bapsang.backend.comment.dto.CommentUpdateResponse;
 import com.vani.week4.backend.comment.service.CommentService;
 import com.vani.week4.backend.global.CurrentUser;
-import com.vani.week4.backend.global.dto.SliceResponse;
+import com.bapsang.backend.global.dto.SliceResponse;
 import com.vani.week4.backend.user.entity.User;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;

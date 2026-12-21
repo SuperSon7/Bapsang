@@ -1,6 +1,8 @@
 package com.vani.week4.backend.global;
 
-import com.vani.week4.backend.global.exception.*;
+import com.bapsang.backend.global.ErrorCode;
+import com.bapsang.backend.global.ErrorResponse;
+import com.bapsang.backend.global.exception.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
