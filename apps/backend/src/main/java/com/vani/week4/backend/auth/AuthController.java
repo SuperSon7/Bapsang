@@ -1,14 +1,14 @@
 package com.vani.week4.backend.auth;
 
-import com.vani.week4.backend.auth.dto.request.*;
-import com.vani.week4.backend.auth.dto.response.LoginResponse;
-import com.vani.week4.backend.auth.dto.response.TokenResponse;
-import com.vani.week4.backend.auth.dto.response.SignUpResponse;
+import com.bapsang.backend.auth.dto.request.*;
+import com.bapsang.backend.auth.dto.response.LoginResponse;
+import com.bapsang.backend.auth.dto.response.TokenResponse;
+import com.bapsang.backend.auth.dto.response.SignUpResponse;
 import com.vani.week4.backend.auth.service.AuthService;
 import com.vani.week4.backend.global.CurrentUser;
 import com.bapsang.backend.global.ErrorCode;
 import com.bapsang.backend.global.exception.InvalidTokenException;
-import com.vani.week4.backend.user.dto.PasswordUpdateRequest;
+import com.bapsang.backend.user.dto.PasswordUpdateRequest;
 import com.vani.week4.backend.user.entity.User;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;

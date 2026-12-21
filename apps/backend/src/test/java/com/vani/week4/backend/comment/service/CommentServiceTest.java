@@ -1,13 +1,13 @@
 package com.vani.week4.backend.comment.service;
 
-import com.vani.week4.backend.comment.dto.CommentCreateRequest;
-import com.vani.week4.backend.comment.dto.CommentResponse;
-import com.vani.week4.backend.comment.dto.CommentUpdateRequest;
-import com.vani.week4.backend.comment.dto.CommentUpdateResponse;
+import com.bapsang.backend.comment.dto.CommentCreateRequest;
+import com.bapsang.backend.comment.dto.CommentResponse;
+import com.bapsang.backend.comment.dto.CommentUpdateRequest;
+import com.bapsang.backend.comment.dto.CommentUpdateResponse;
 import com.vani.week4.backend.comment.entity.Comment;
 import com.vani.week4.backend.comment.entity.CommentStatus;
 import com.vani.week4.backend.comment.repository.CommentRepository;
-import com.vani.week4.backend.global.dto.SliceResponse;
+import com.bapsang.backend.global.dto.SliceResponse;
 import com.bapsang.backend.global.exception.CommentNotFoundException;
 import com.bapsang.backend.global.exception.InvalidCommentException;
 import com.bapsang.backend.global.exception.MaxDepthExceededException;

@@ -2,7 +2,7 @@ package com.vani.week4.backend.post;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.f4b6a3.ulid.UlidCreator;
-import com.vani.week4.backend.post.dto.request.PostCreateRequest;
+import com.bapsang.backend.post.dto.request.PostCreateRequest;
 import com.vani.week4.backend.post.entity.Post;
 import com.vani.week4.backend.post.repository.PostRepository;
 import com.vani.week4.backend.user.entity.User;

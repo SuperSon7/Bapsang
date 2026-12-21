@@ -1,6 +1,6 @@
 package com.vani.week4.backend.comment.service;
 
-import com.vani.week4.backend.comment.dto.CommentResponse;
+import com.bapsang.backend.comment.dto.CommentResponse;
 import com.vani.week4.backend.comment.entity.Comment;
 import com.vani.week4.backend.infra.S3.S3Service;
 import com.vani.week4.backend.user.entity.User;
