@@ -5,7 +5,7 @@
     "jest": "^30.2.0",
     "pm2": "^6.0.14"
   },
-  "name": "3-vani-kim-community-fe",
+  "name": "bapsang-frontend",
   "version": "1.0.0",
   "description": "커뮤니티 서비스 프론트엔드",
   "main": "index.js",
@@ -14,13 +14,14 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/100-hours-a-week/3-vani-kim-community-fe.git"
+    "url": "git+https://github.com/SuperSon7/Bapsang.git",
+    "directory": "apps/frontend"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "bugs": {
-    "url": "https://github.com/100-hours-a-week/3-vani-kim-community-fe/issues"
+    "url": "https://github.com/SuperSon7/Bapsang/issues"
   },
-  "homepage": "https://github.com/100-hours-a-week/3-vani-kim-community-fe#readme"
+  "homepage": "https://github.com/SuperSon7/Bapsang/tree/main/apps/frontend#readme"
 }
