@@ -23,8 +23,8 @@ logging:
   level:
     root: INFO
     # 테스트 중인 좋아요 관련 로직만 상세히 관찰
-    com.vani.week4.backend.interaction: DEBUG
-    com.vani.week4.backend: INFO
+    com.bapsang.backend.interaction: DEBUG
+    com.bapsang.backend: INFO
     # 실행되는 SQL 쿼리를 확인
     org.hibernate.SQL: DEBUG
 

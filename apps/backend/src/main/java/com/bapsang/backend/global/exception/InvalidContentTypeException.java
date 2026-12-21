@@ -1,7 +1,7 @@
 package com.bapsang.backend.global.exception;
 
 import com.bapsang.backend.global.ErrorCode;
-import com.vani.week4.backend.infra.S3.S3Service;
+import com.bapsang.backend.infra.S3.S3Service;
 import lombok.Getter;
 
 /**
