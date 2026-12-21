@@ -26,8 +26,9 @@ public class LikeCountCache {
             return countInCache;
         }
         int count = likes.countByUserPostLikeIdPostId(postId);
-        redis.opsForValue().set(key, count);
-        return count;
+        if (Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(key, count))) return count;
+        Integer winner = readByKey(key);
+        return winner != null ? winner : count;
     }
 
     void replaceFromRelations(String postId) {

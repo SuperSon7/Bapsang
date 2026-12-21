@@ -39,6 +39,10 @@ class LikeServiceCacheTest {
             cache.put(call.getArgument(0), count.longValue());
             return null;
         }).when(values).set(anyString(), any());
+        when(values.setIfAbsent(anyString(), anyInt())).thenAnswer(call -> {
+            Number count = call.getArgument(1);
+            return cache.putIfAbsent(call.getArgument(0), count.longValue()) == null;
+        });
         var counts = new LikeCountCache(likes, redis);
         service = new LikeService(likes, posts, counts, TransactionOperations.withoutTransaction(),
                 event -> counts.replaceFromRelations(((LikeCountDelivery.Changed) event).postId()));
@@ -54,6 +58,7 @@ class LikeServiceCacheTest {
         verify(values).get(KEY);
         verify(likes, never()).countByUserPostLikeIdPostId(anyString());
         verify(values, never()).set(anyString(), any());
+        verifyNoMoreInteractions(values);
     }
 
     @Test
@@ -66,7 +71,8 @@ class LikeServiceCacheTest {
 
         verify(likes).countByUserPostLikeIdPostId(POST_ID);
         verify(values, times(2)).get(KEY);
-        verify(values).set(KEY, 2);
+        verify(values).setIfAbsent(KEY, 2);
+        verifyNoMoreInteractions(values);
     }
 
     @Test
