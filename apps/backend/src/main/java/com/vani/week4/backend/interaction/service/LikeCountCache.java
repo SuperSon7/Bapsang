@@ -26,8 +26,10 @@ public class LikeCountCache {
             return countInCache;
         }
         int count = likes.countByUserPostLikeIdPostId(postId);
-        redis.opsForValue().set(key, count);
-        return count;
+        if (Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(key, count))) return count;
+        Integer winner = readByKey(key);
+        // A vanished winner leaves the old transaction's count unsafe to publish or return.
+        return winner != null ? winner : likes.countCommittedForReadMiss(postId);
     }
 
     void replaceFromRelations(String postId) {

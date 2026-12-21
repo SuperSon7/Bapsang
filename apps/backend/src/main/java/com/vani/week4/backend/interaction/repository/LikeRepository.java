@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +28,11 @@ public interface LikeRepository extends JpaRepository<Like, UserPostLikeId> {
     }
 
     int countByUserPostLikeIdPostId(String postId);
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED, readOnly = true)
+    default int countCommittedForReadMiss(String postId) {
+        return countByUserPostLikeIdPostId(postId);
+    }
 
     @Modifying
     @Query(value = "DELETE FROM user_post_like WHERE user_id = :userId AND post_id = :postId", nativeQuery = true)
