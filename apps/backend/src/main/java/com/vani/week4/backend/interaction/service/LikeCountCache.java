@@ -4,6 +4,8 @@ import com.vani.week4.backend.interaction.repository.LikeRepository;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.RedisCallback;
@@ -15,6 +17,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 @Component
@@ -71,8 +74,17 @@ public class LikeCountCache {
         } catch (DataAccessException failure) {
             return unavailable(failure);
         }
-        if (!vanished.isEmpty()) result.putAll(relationCounts(vanished, likes.countCommittedByPostIds(vanished)));
+        if (!vanished.isEmpty()) result.putAll(relationCounts(vanished, recountVanished(vanished)));
         return result;
+    }
+
+    private List<LikeRepository.PostCount> recountVanished(List<String> ids) {
+        // A feed may have joined an outer RR transaction with an older snapshot.
+        Integer isolation = TransactionSynchronizationManager.getCurrentTransactionIsolationLevel();
+        if (Objects.equals(isolation, TransactionDefinition.ISOLATION_READ_COMMITTED)) {
+            return likes.countByPostIds(ids);
+        }
+        return likes.countCommittedByPostIds(ids);
     }
 
     List<Object> readPage(List<String> ids) {
