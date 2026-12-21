@@ -5,19 +5,28 @@ import com.vani.week4.backend.infra.S3.S3Service;
 import com.vani.week4.backend.interaction.repository.LikeRepository;
 import com.vani.week4.backend.interaction.service.LikeService;
 import com.vani.week4.backend.post.dto.request.PostCreateRequest;
+import com.vani.week4.backend.post.dto.request.PostUpdateRequest;
 import com.vani.week4.backend.post.dto.response.PostDetailResponse;
 import com.vani.week4.backend.post.entity.Post;
+import com.vani.week4.backend.post.entity.PostContent;
 import com.vani.week4.backend.post.repository.PostRepository;
 import com.vani.week4.backend.post.service.PostService;
+import com.vani.week4.backend.support.fixture.PostFixture;
 import com.vani.week4.backend.user.entity.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -55,6 +64,49 @@ class PostServiceTest {
                 "테스트유저",
                 "profile-image-key"
         );
+    }
+
+    private Post postForUpdate(String imageKey) {
+        testUser.updateProfileImageKey(null);
+        Post post = PostFixture.post(testUser);
+        post.setPostContent(PostContent.builder()
+                .post(post).content("기존 본문").postImageKey(imageKey).build());
+        when(postRepository.findByIdWithContent(post.getId())).thenReturn(Optional.of(post));
+        return post;
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = "   ")
+    @DisplayName("사진 없는 글의 본문만 수정하면 사진 URL을 서명하지 않는다")
+    void updatePost_WithoutImage(String storedKey) {
+        Post post = postForUpdate(storedKey);
+        PostUpdateRequest request = new PostUpdateRequest(null, "수정한 본문", null);
+
+        PostDetailResponse response = postService.updatePost(testUser, post.getId(), request);
+
+        assertThat(response.contentDetail().content()).isEqualTo("수정한 본문");
+        assertThat(response.contentDetail().postImageUrl()).isNull();
+        verify(s3Service, never()).createPresignedGetUrl(any());
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = "new-key")
+    @DisplayName("사진 키 생략 시 기존 키로, 교체 시 새 키로 한 번만 서명한다")
+    void updatePost_WithImage(String requestedKey) {
+        Post post = postForUpdate("old-key");
+        PostUpdateRequest request = new PostUpdateRequest(null, "수정한 본문", requestedKey);
+        String expectedKey = requestedKey == null ? "old-key" : "new-key";
+        String url = "https://example.com/" + expectedKey;
+        doReturn(url).when(s3Service).createPresignedGetUrl(expectedKey);
+
+        PostDetailResponse response = postService.updatePost(testUser, post.getId(), request);
+
+        assertThat(post.getPostContent().getPostImageKey()).isEqualTo(expectedKey);
+        assertThat(response.contentDetail().postImageUrl()).isEqualTo(url);
+        verify(s3Service).createPresignedGetUrl(expectedKey);
+        verify(s3Service).createPresignedGetUrl(any());
     }
 
     @Test
