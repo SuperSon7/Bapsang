@@ -30,22 +30,8 @@ public class LikeCountCache {
         return count;
     }
 
-    void prepareForToggle(String postId) {
-        String key = KEY_PREFIX + postId;
-        var counts = redis.opsForValue();
-        if (counts.get(key) == null) {
-            // 관계 변경 전의 수를 복구해야 이번 토글이 한 번만 반영된다.
-            int countBeforeToggle = likes.countByUserPostLikeIdPostId(postId);
-            counts.setIfAbsent(key, countBeforeToggle);
-        }
-    }
-
-    void increment(String postId) {
-        redis.opsForValue().increment(KEY_PREFIX + postId);
-    }
-
-    void decrement(String postId) {
-        redis.opsForValue().decrement(KEY_PREFIX + postId);
+    void replaceFromRelations(String postId) {
+        redis.opsForValue().set(KEY_PREFIX + postId, likes.countByUserPostLikeIdPostId(postId));
     }
 
     Set<String> keys() {

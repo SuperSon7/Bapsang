@@ -13,7 +13,6 @@ import com.vani.week4.backend.support.fixture.UserFixture;
 import com.vani.week4.backend.user.entity.User;
 import com.vani.week4.backend.user.repository.UserRepository;
 import jakarta.persistence.EntityManagerFactory;
-import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,11 +33,16 @@ import org.aopalliance.intercept.MethodInterceptor;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.aop.framework.Advised;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
-@Import({RedisConfig.class, LikeCountCache.class, LikeService.class, LikeCountSynchronizer.class, LikeSyncScheduler.class})
+@DataJpaTest
+@Import({RedisConfig.class, LikeCountCache.class, LikeService.class, LikeCountSynchronizer.class,
+        LikeCountDelivery.class, LikeSyncScheduler.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class LikeRedisIntegrationTest {
     @Autowired UserRepository users;
@@ -46,8 +50,11 @@ class LikeRedisIntegrationTest {
     @Autowired LikeRepository likes;
     @Autowired LikeService service;
     @Autowired LikeSyncScheduler scheduler;
+    @Autowired LikeCountSynchronizer synchronizer;
     @Autowired EntityManagerFactory entityManagers;
     @Autowired DataSource dataSource;
+    @Autowired TransactionTemplate tx;
+    @Autowired LikeCountDelivery delivery;
     @Autowired @Qualifier("likesRedisTemplate") RedisTemplate<String, Object> cache;
     @Autowired @Qualifier("redisLikesConnectionFactory") LettuceConnectionFactory connections;
 
@@ -153,18 +160,21 @@ class LikeRedisIntegrationTest {
     }
 
     @Test
-    void twoCachedPostsAreSynchronizedInOneCommittedDatabaseTransaction() {
+    void twoCachedPostsCommitInIndependentDatabaseTransactions() {
         Post second = posts.saveAndFlush(PostFixture.post(UlidCreator.getUlid().toString(), b));
         String secondKey = "post:like:" + second.getId();
-        var statistics = entityManagers.unwrap(SessionFactory.class).getStatistics();
+        var transactions = new java.util.HashMap<String, Object>();
         try {
             cache.opsForValue().set(key, 3);
             cache.opsForValue().set(secondKey, 4);
-            long commitsBeforeSync = statistics.getSuccessfulTransactionCount();
 
-            scheduler.synLikeCount();
+            synchronizer.syncAll(id -> {
+                transactions.put(id, TransactionSynchronizationManager.getResource(entityManagers));
+                return delivery.isPending(id);
+            });
 
-            assertThat(statistics.getSuccessfulTransactionCount() - commitsBeforeSync).isEqualTo(1);
+            assertThat(transactions).extractingByKeys(post.getId(), second.getId())
+                    .doesNotContainNull().doesNotHaveDuplicates();
             assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isEqualTo(3);
             assertThat(posts.findById(second.getId()).orElseThrow().getLikeCount()).isEqualTo(4);
         } finally {
@@ -279,7 +289,160 @@ class LikeRedisIntegrationTest {
         }
     }
 
-    @Autowired org.springframework.transaction.support.TransactionTemplate tx;
+    @Test
+    void rollbackOfOneMemberLeavesOnlyTheOtherCommittedToggle() throws Exception {
+        cache.opsForValue().set(key, 0);
+        var worker = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> second = tx.execute(status -> {
+                service.toggleLike(a, post.getId());
+                var waiting = worker.submit(() -> service.toggleLike(b, post.getId()));
+                try {
+                    awaitCompletionOrLock(waiting);
+                    assertThat(waiting.isDone()).isFalse();
+                    assertThat(cache.opsForValue().get(key)).isEqualTo("0");
+                    status.setRollbackOnly();
+                    return waiting;
+                } catch (Exception e) {
+                    throw new AssertionError(e);
+                }
+            });
+            second.get(12, TimeUnit.SECONDS);
+        } finally {
+            worker.shutdownNow();
+            assertThat(worker.awaitTermination(12, TimeUnit.SECONDS)).isTrue();
+        }
+        assertThat(likes.existsById(new UserPostLikeId(a.getId(), post.getId()))).isFalse();
+        assertThat(likes.existsById(new UserPostLikeId(b.getId(), post.getId()))).isTrue();
+        assertCounts(1);
+        scheduler.synLikeCount();
+        assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isEqualTo(1);
+    }
+
+    @Test
+    void delayedCommitNotificationAndOverlappingBatchDoNotReplayAnOldDelta() throws Exception {
+        cache.opsForValue().set(key, 0);
+        var committed = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var worker = Executors.newSingleThreadExecutor();
+        try {
+            var first = worker.submit(() -> tx.executeWithoutResult(status -> {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override public void afterCommit() {
+                        committed.countDown();
+                        try {
+                            if (!release.await(12, TimeUnit.SECONDS)) throw new AssertionError("delivery timeout");
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            throw new AssertionError(e);
+                        }
+                    }
+                });
+                service.toggleLike(a, post.getId());
+            }));
+            try {
+                assertThat(committed.await(10, TimeUnit.SECONDS)).isTrue();
+                assertThat(likes.countByUserPostLikeIdPostId(post.getId())).isOne();
+                assertThat(cache.opsForValue().get(key)).isEqualTo("0");
+                service.toggleLike(b, post.getId());
+                assertCounts(2);
+                scheduler.synLikeCount();
+            } finally {
+                release.countDown();
+            }
+            first.get(12, TimeUnit.SECONDS);
+            assertCounts(2);
+            assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isEqualTo(2);
+        } finally {
+            release.countDown();
+            worker.shutdownNow();
+            assertThat(worker.awaitTermination(12, TimeUnit.SECONDS)).isTrue();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void committedWriteWithUnavailableRedisIsRepairedByNextBatch(boolean warm) {
+        if (warm) cache.opsForValue().set(key, 0);
+        connections.stop();
+        try {
+            service.toggleLike(a, post.getId());
+            assertThat(likes.countByUserPostLikeIdPostId(post.getId())).isOne();
+        } finally {
+            connections.start();
+        }
+        scheduler.synLikeCount();
+        assertCounts(1);
+        assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isOne();
+    }
+
+    @Test
+    void repeatedDeliveryAfterLaterCommitUsesCurrentRelations() {
+        service.toggleLike(a, post.getId());
+        service.toggleLike(b, post.getId());
+        var oldNotification = new LikeCountDelivery.Changed(post.getId());
+        delivery.onCommitted(oldNotification);
+        delivery.onCommitted(oldNotification);
+        assertCounts(2);
+        scheduler.synLikeCount();
+        assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isEqualTo(2);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void batchOnlyBlocksWriterForTheCurrentPost(boolean earlierPost) throws Exception {
+        service.toggleLike(a, post.getId());
+        String laterId = "Z" + post.getId().substring(1);
+        if (earlierPost) {
+            posts.saveAndFlush(PostFixture.post(laterId, a));
+            cache.opsForValue().set("post:like:" + laterId, 0);
+        }
+        var locked = new CountDownLatch(1);
+        var resume = new CountDownLatch(1);
+        var batching = new ThreadLocal<Boolean>();
+        MethodInterceptor holdBatchLock = call -> {
+            Object result = call.proceed();
+            if (Boolean.TRUE.equals(batching.get()) && call.getMethod().getName().equals("lockForLikeUpdate")
+                    && (earlierPost ? laterId : post.getId()).equals(call.getArguments()[0])) {
+                locked.countDown();
+                if (!resume.await(12, TimeUnit.SECONDS)) throw new AssertionError("batch lock timeout");
+            }
+            return result;
+        };
+        Advised proxy = (Advised) posts;
+        proxy.addAdvice(0, holdBatchLock);
+        var workers = Executors.newFixedThreadPool(2);
+        try {
+            var batch = workers.submit(() -> {
+                batching.set(true);
+                try { scheduler.synLikeCount(); } finally { batching.remove(); }
+            });
+            assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+            var toggle = workers.submit(() -> {
+                long start = System.nanoTime();
+                service.toggleLike(b, post.getId());
+                return (System.nanoTime() - start) / 1000;
+            });
+            awaitCompletionOrLock(toggle);
+            boolean completedBeforeRelease = toggle.isDone();
+            if (!completedBeforeRelease) Thread.sleep(250); // controlled delay after observing a real DB lock
+            resume.countDown();
+            batch.get(12, TimeUnit.SECONDS);
+            long micros = toggle.get(12, TimeUnit.SECONDS);
+            System.out.printf("REVIEW_BATCH earlier=%b beforeRelease=%b committed=1 elapsed_us=%d%n",
+                    earlierPost, completedBeforeRelease, micros);
+            assertThat(completedBeforeRelease).isEqualTo(earlierPost);
+            assertCounts(2);
+            assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isOne();
+            scheduler.synLikeCount();
+            assertThat(posts.findById(post.getId()).orElseThrow().getLikeCount()).isEqualTo(2);
+        } finally {
+            resume.countDown();
+            workers.shutdownNow();
+            try { assertThat(workers.awaitTermination(12, TimeUnit.SECONDS)).isTrue(); }
+            finally { proxy.removeAdvice(holdBatchLock); cache.delete("post:like:" + laterId); }
+        }
+    }
 
     @Test
     void toggleUsesTheCommittedRelationEvenIfOuterTransactionReadAnOlderSnapshot() {

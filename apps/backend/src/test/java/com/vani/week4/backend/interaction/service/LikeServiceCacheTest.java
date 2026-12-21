@@ -8,6 +8,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.transaction.support.TransactionOperations;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -38,8 +39,9 @@ class LikeServiceCacheTest {
             cache.put(call.getArgument(0), count.longValue());
             return null;
         }).when(values).set(anyString(), any());
-        service = new LikeService(likes, posts, new LikeCountCache(likes, redis),
-                org.springframework.transaction.support.TransactionOperations.withoutTransaction());
+        var counts = new LikeCountCache(likes, redis);
+        service = new LikeService(likes, posts, counts, TransactionOperations.withoutTransaction(),
+                event -> counts.replaceFromRelations(((LikeCountDelivery.Changed) event).postId()));
     }
 
     @Test
@@ -80,8 +82,7 @@ class LikeServiceCacheTest {
                 rows.remove(new UserPostLikeId(call.getArgument(0), call.getArgument(1))) ? 1 : 0);
         doAnswer(call -> rows.add(new UserPostLikeId(call.getArgument(0), call.getArgument(1))))
                 .when(likes).addMembership(anyString(), anyString());
-        when(values.increment(anyString())).thenAnswer(call -> cache.merge(call.getArgument(0), 1L, Long::sum));
-        when(values.decrement(anyString())).thenAnswer(call -> cache.merge(call.getArgument(0), -1L, Long::sum));
+        when(likes.countByUserPostLikeIdPostId(POST_ID)).thenAnswer(call -> rows.size());
         cache.put(KEY, 0L);
 
         service.toggleLike(a, POST_ID);
@@ -96,14 +97,14 @@ class LikeServiceCacheTest {
         service.toggleLike(b, POST_ID);
         assertThat(rows).isEmpty();
         assertThat(cache.get(KEY)).isZero();
-        verify(values, times(4)).get(KEY);
-        verify(values, times(2)).increment(KEY);
-        verify(values, times(2)).decrement(KEY);
-        verify(likes, never()).countByUserPostLikeIdPostId(anyString());
+        verify(values, times(4)).set(eq(KEY), anyInt());
+        verify(values, never()).increment(anyString());
+        verify(values, never()).decrement(anyString());
+        verify(likes, times(4)).countByUserPostLikeIdPostId(POST_ID);
     }
 
     @Test
-    void coldToggleCountsOnceBeforeSavingAndIncrementsOnce() {
+    void coldTogglePublishesTheAbsoluteCountOnceAfterSaving() {
         var user = UserFixture.user();
         when(posts.lockForLikeUpdate(POST_ID)).thenReturn(Optional.of(POST_ID));
         when(likes.countByUserPostLikeIdPostId(POST_ID)).thenReturn(2);
@@ -111,11 +112,9 @@ class LikeServiceCacheTest {
         service.toggleLike(user, POST_ID);
 
         var calls = inOrder(values, likes);
-        calls.verify(values).get(KEY);
-        calls.verify(likes).countByUserPostLikeIdPostId(POST_ID);
-        calls.verify(values).setIfAbsent(KEY, 2);
         calls.verify(likes).addMembership(user.getId(), POST_ID);
-        calls.verify(values).increment(KEY);
+        calls.verify(likes).countByUserPostLikeIdPostId(POST_ID);
+        calls.verify(values).set(KEY, 2);
         calls.verifyNoMoreInteractions();
     }
 }

@@ -7,6 +7,7 @@ import com.vani.week4.backend.interaction.entity.UserPostLikeId;
 import com.vani.week4.backend.post.repository.PostRepository;
 import com.vani.week4.backend.user.entity.User;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
@@ -26,16 +27,18 @@ public class LikeService {
     private final PostRepository postRepository;
     private final LikeCountCache counts;
     private final TransactionOperations transactions;
+    private final ApplicationEventPublisher events;
 
     protected LikeService(
             LikeRepository likeRepository,
             PostRepository postRepository,
-            LikeCountCache counts, TransactionOperations transactions
+            LikeCountCache counts, TransactionOperations transactions, ApplicationEventPublisher events
         ) {
         this.likeRepository = likeRepository;
         this.postRepository = postRepository;
         this.counts = counts;
         this.transactions = transactions;
+        this.events = events;
     }
 
     /**
@@ -45,6 +48,8 @@ public class LikeService {
      * */
     public void toggleLike(User user, String postId){
         transactions.executeWithoutResult(status -> toggleMembership(user.getId(), postId, status.isNewTransaction()));
+        // A caller may own an outer transaction; the listener waits for its commit in that case.
+        events.publishEvent(new LikeCountDelivery.Changed(postId));
     }
 
     private void toggleMembership(String userId, String postId, boolean newTransaction) {
@@ -53,14 +58,11 @@ public class LikeService {
                 .orElseThrow(() -> new PostNotFoundException(ErrorCode.RESOURCE_NOT_FOUND));
         log.info("좋아요 처리중 {} ", userId);
         boolean alreadyLiked = hasMembership(userId, postId, newTransaction);
-        counts.prepareForToggle(postId);
 
         if (alreadyLiked) {
             likeRepository.removeMembership(userId, postId);
-            counts.decrement(postId);
         } else {
             likeRepository.addMembership(userId, postId);
-            counts.increment(postId);
         }
     }
 
