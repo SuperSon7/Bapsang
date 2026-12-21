@@ -1,0 +1,40 @@
+name: Frontend PR
+
+on:
+  pull_request:
+    paths:
+      - 'apps/frontend/**'
+      - '.github/workflows/frontend-pr.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Check JavaScript syntax
+        shell: bash
+        run: |
+          git ls-files -z -- '*.js' '*.cjs' '*.mjs' ':!public/assets/lib/**' ':!vendor/**' ':!**/vendor/**' |
+          while IFS= read -r -d '' file; do
+            case "$file" in
+              *.cjs) type=commonjs ;;
+              public/*|*.mjs) type=module ;;
+              *) type=commonjs ;;
+            esac
+            echo "Checking $file"
+            node --input-type="$type" --check < "$file"
+          done
+      - run: npm test
