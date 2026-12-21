@@ -473,6 +473,48 @@ class LikeRedisIntegrationTest {
         assertCounts(0);
     }
 
+    @Test
+    void failedMiddleCommitDoesNotRollBackEarlierOrSkipLaterPosts() {
+        String middleId = "Y" + post.getId().substring(1);
+        String lastId = "Z" + post.getId().substring(1);
+        posts.saveAndFlush(PostFixture.post(middleId, a));
+        posts.saveAndFlush(PostFixture.post(lastId, b));
+        cache.opsForValue().set(key, 1);
+        cache.opsForValue().set("post:like:" + middleId, 2);
+        cache.opsForValue().set("post:like:" + lastId, 3);
+        var failures = new java.util.concurrent.atomic.AtomicInteger();
+        MethodInterceptor failMiddleCommit = call -> {
+            Object result = call.proceed();
+            if (call.getMethod().getName().equals("lockForLikeUpdate") && middleId.equals(call.getArguments()[0])) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override public void beforeCommit(boolean readOnly) {
+                        failures.incrementAndGet();
+                        throw new IllegalStateException("injected middle post commit failure");
+                    }
+                });
+            }
+            return result;
+        };
+        Advised proxy = (Advised) posts;
+        try {
+            proxy.addAdvice(0, failMiddleCommit);
+            Throwable error;
+            try { error = org.assertj.core.api.Assertions.catchThrowable(scheduler::synLikeCount); }
+            finally { proxy.removeAdvice(failMiddleCommit); }
+            assertThat(failures.get()).isOne();
+            var committedCounts = java.util.List.of(post.getId(), middleId, lastId).stream()
+                    .map(id -> posts.findById(id).orElseThrow().getLikeCount()).toList();
+            System.out.printf("REVIEW_ISOLATION afterFailure=%s%n", committedCounts);
+            assertThat(committedCounts).containsExactly(1, 0, 3);
+            assertThat(error).isNull();
+            scheduler.synLikeCount();
+            assertThat(posts.findById(middleId).orElseThrow().getLikeCount()).isEqualTo(2);
+        } finally {
+            cache.delete("post:like:" + middleId);
+            cache.delete("post:like:" + lastId);
+        }
+    }
+
     private void assertCounts(int expected) {
         assertThat(likes.countByUserPostLikeIdPostId(post.getId())).isEqualTo(expected);
         try (var connection = connections.getConnection()) {
