@@ -23,7 +23,7 @@
 - **개발 기간:** 2025.10.16 ~ 2025.12.08 and Continue
 - **개발 인원:** 1인 (Full-stack)
 - **배포 URL:** [밥상머리 바로가기](https://vanicommu.click/landing)
-- **관련 리포지토리:** [Back-end Github 바로가기](https://github.com/100-hours-a-week/3-vani-kim-community-BE)
+- **관련 문서:** [Backend README](../backend/README.md)
 
 <br/>
 

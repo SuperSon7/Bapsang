@@ -1,4 +1,4 @@
-# 3-vani-kim-community
+# Bapsang
 # ☁️ AWS Scalable Architecture for 1M MAU Community Service
 
 ![AWS](https://img.shields.io/badge/AWS-232F3E?style=for-the-badge&logo=amazon-aws&logoColor=white)
@@ -12,7 +12,7 @@
 ---
 ### 관련 페이지
 - **배포 URL:** [밥상머리 바로가기](https://vanicommu.click/landing)
-- **관련 리포지토리:** [Front-end Github 바로가기](https://github.com/100-hours-a-week/3-vani-kim-community-FE)
+- **관련 문서:** [Frontend README](../frontend/README.md)
 ---
 ## 🎯 Key Achievements (핵심 성과)
 
@@ -73,7 +73,7 @@ DevOps 엔지니어로서 **"배포할 애플리케이션의 특성"** 을 깊�
 
 ```bash
 backend/
-├── src/main/java/com/vani/week4/backend/
+├── src/main/java/com/bapsang/backend/
 │   ├── auth/              # 인증/인가 (JWT, 회원가입/로그인)
 │   ├── user/              # 사용자 관리
 │   ├── post/              # 게시글 CRUD, 배치 작업
