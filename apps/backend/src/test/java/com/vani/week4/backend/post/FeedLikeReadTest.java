@@ -84,6 +84,17 @@ class FeedLikeReadTest {
     }
 
     @Test
+    void emptyPageSkipsLikeLookups() throws Exception {
+        capture.statements.clear();
+        var response = mvc.perform(get("/api/v1/posts").param("cursorId", "old")
+                        .param("cursorCreatedAt", "1900-01-01T00:00:00"))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(json.readTree(response.getContentAsByteArray()).get("items").isEmpty()).isTrue();
+        assertThat(capture.statements).hasSize(1);
+        verifyNoInteractions(redis);
+    }
+
+    @Test
     void unavailableRedisReturnsStoredCountFromPageSelect() throws Exception {
         seed(2);
         var outage = new RedisConnectionFailureException("fixture offline");
