@@ -21,6 +21,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 
 /**
@@ -33,6 +34,7 @@ import java.util.Optional;
 @Component
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+    private static final Pattern PUBLIC_POST_PATH = Pattern.compile("/api/v1/posts(?:/[^/;]+(?:/comments)?)?");
     private static final AntPathMatcher pathMatcher = new AntPathMatcher();
     private final JwtTokenProvider jwtTokenProvider;
     private final ObjectMapper objectMapper;
@@ -73,6 +75,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
 
         Optional<String> token = extractToken(request);
+        if ("GET".equals(request.getMethod())
+                && PUBLIC_POST_PATH.matcher(request.getRequestURI().substring(request.getContextPath().length())).matches()) {
+            if (token.isEmpty() && request.getHeader("Authorization") == null) {
+                filterChain.doFilter(request, response);
+                return;
+            }
+            if (token.isPresent() && token.get().isBlank()) {
+                setErrorResponse(response, "T003", "Invalid Token");
+                return;
+            }
+        }
 
         // 토큰이 없다면 토큰 없음 오류
         //TODO 블랙리스트 추가시 변경 필수, 권한 설정 필요

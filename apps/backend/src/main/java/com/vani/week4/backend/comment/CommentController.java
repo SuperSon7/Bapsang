@@ -7,6 +7,7 @@ import com.vani.week4.backend.comment.dto.CommentUpdateResponse;
 import com.vani.week4.backend.comment.service.CommentService;
 import com.vani.week4.backend.global.CurrentUser;
 import com.vani.week4.backend.global.dto.SliceResponse;
+import com.vani.week4.backend.global.ImageAudience;
 import com.vani.week4.backend.user.entity.User;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -37,13 +38,16 @@ public class CommentController {
     @GetMapping
     public ResponseEntity<SliceResponse<CommentResponse>> getComments(
             @PathVariable String postId,
+            @RequestAttribute(value = "authenticatedUserId", required = false) String viewerId,
             @RequestParam(required = false) String cursorId,
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
             LocalDateTime cursorCreatedAt,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size
     ){
-        SliceResponse<CommentResponse> response = commentService.getComments(postId, cursorId, cursorCreatedAt, size);
+        SliceResponse<CommentResponse> response = viewerId == null || viewerId.isBlank()
+                ? commentService.getComments(postId, cursorId, cursorCreatedAt, size)
+                : commentService.getComments(postId, cursorId, cursorCreatedAt, size, ImageAudience.MEMBER);
         return ResponseEntity.ok(response);
     }
 

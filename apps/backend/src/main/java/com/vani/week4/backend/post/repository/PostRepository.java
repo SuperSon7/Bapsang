@@ -21,14 +21,29 @@ public interface PostRepository extends JpaRepository<Post, String> {
     @Query(value = "SELECT id FROM posts WHERE id = :postId FOR UPDATE", nativeQuery = true)
     Optional<String> lockForLikeUpdate(@Param("postId") String postId);
 
-    // 커서 기반 페이지네이션, 첫 조회를 위한 조건
-    @EntityGraph(attributePaths = {"postContent", "user"})
-    @Query("SELECT p FROM Post p WHERE " +
-            "(:cursorCreatedAt IS NULL OR " +
-            "p.createdAt < :cursorCreatedAt OR " +
-            "(p.createdAt = :cursorCreatedAt AND p.id < :cursorId)) " +
-            "ORDER BY p.createdAt DESC, p.id DESC")
-    Slice<Post> findByCursor(
+    String ACTIVE_FEED = """
+            SELECT p.id AS id, p.title AS title, p.createdAt AS createdAt,
+                   p.commentCount AS commentCount, p.viewCount AS viewCount,
+                   u.nickname AS nickname, u.profileImageKey AS profileImageKey
+            FROM Post p LEFT JOIN p.user u
+            WHERE p.postStatus = com.vani.week4.backend.post.entity.PostStatus.ACTIVE
+            """;
+    String FEED_ORDER = " ORDER BY p.createdAt DESC, p.id DESC";
+
+    default Slice<PostFeedRow> findByCursor(String cursorId, LocalDateTime cursorCreatedAt, Pageable pageable) {
+        return cursorCreatedAt == null
+                ? findFirstPage(pageable)
+                : findAfterCursor(cursorId, cursorCreatedAt, pageable);
+    }
+
+    @Query(ACTIVE_FEED + FEED_ORDER)
+    Slice<PostFeedRow> findFirstPage(Pageable pageable);
+
+    @Query(ACTIVE_FEED + """
+            AND (p.createdAt < :cursorCreatedAt OR
+                 (p.createdAt = :cursorCreatedAt AND p.id < :cursorId))
+            """ + FEED_ORDER)
+    Slice<PostFeedRow> findAfterCursor(
             @Param("cursorId") String cursorId,
             @Param("cursorCreatedAt") LocalDateTime cursorCreatedAt,
             Pageable pageable
