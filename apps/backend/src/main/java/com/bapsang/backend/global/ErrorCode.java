@@ -1,4 +1,4 @@
-package com.vani.week4.backend.global;
+package com.bapsang.backend.global;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;

@@ -1,7 +1,7 @@
 package com.vani.week4.backend.interaction.service;
 
-import com.vani.week4.backend.global.ErrorCode;
-import com.vani.week4.backend.global.exception.PostNotFoundException;
+import com.bapsang.backend.global.ErrorCode;
+import com.bapsang.backend.global.exception.PostNotFoundException;
 import com.vani.week4.backend.interaction.entity.Like;
 import com.vani.week4.backend.interaction.entity.UserPostLikeId;
 import com.vani.week4.backend.interaction.repository.LikeRepository;

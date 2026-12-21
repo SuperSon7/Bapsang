@@ -1,9 +1,9 @@
 package com.vani.week4.backend.post.service;
 
 import com.github.f4b6a3.ulid.UlidCreator;
-import com.vani.week4.backend.global.ErrorCode;
-import com.vani.week4.backend.global.exception.PostNotFoundException;
-import com.vani.week4.backend.global.exception.UnauthorizedException;
+import com.bapsang.backend.global.ErrorCode;
+import com.bapsang.backend.global.exception.PostNotFoundException;
+import com.bapsang.backend.global.exception.UnauthorizedException;
 import com.vani.week4.backend.infra.S3.S3Service;
 import com.vani.week4.backend.interaction.repository.LikeRepository;
 import com.vani.week4.backend.interaction.service.LikeService;

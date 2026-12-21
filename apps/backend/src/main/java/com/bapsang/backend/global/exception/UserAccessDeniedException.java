@@ -1,6 +1,6 @@
-package com.vani.week4.backend.global.exception;
+package com.bapsang.backend.global.exception;
 
-import com.vani.week4.backend.global.ErrorCode;
+import com.bapsang.backend.global.ErrorCode;
 import lombok.Getter;
 
 /**
